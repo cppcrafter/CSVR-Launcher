@@ -12,10 +12,10 @@ index 2c6d9fb..2e0a957 100644
  cvar_t fraglimit             = { "mp_fraglimit", "0", FCVAR_SERVER, 0.0f, nullptr };
  cvar_t round_restart_delay   = { "mp_round_restart_delay", "5", FCVAR_SERVER, 0.0f, nullptr };
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..c2a95f6 100644
+index 626b5b8..0c83b90 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
-@@ -3753,6 +3753,15 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
+@@ -3753,6 +3753,24 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
  		}
  	}
  
@@ -28,10 +28,19 @@ index 626b5b8..c2a95f6 100644
 +		}
 +	}
 +
++	{
++		static int bbcount = 0;
++		if (bbcount < 15 && !pPlayer->IsBot())
++		{
++			bbcount++;
++			ClientPrint(pPlayer->pev, HUD_PRINTCONSOLE, UTIL_VarArgs("BBDBG PT t=%.1f state=%d menu=%d auto=%.1f hum=%s fake=%d spawns=%d\n", gpGlobals->time, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, auto_join_team.value, humans_join_team.string, (int)(pPlayer->pev->flags & FL_FAKECLIENT), pPlayer->m_iNumSpawns));
++		}
++	}
++
  	if (pPlayer->m_iMenu != Menu_ChooseTeam && pPlayer->m_iJoiningState == SHOWTEAMSELECT)
  	{
  		int slot = MENU_SLOT_TEAM_UNDEFINED;
-@@ -3785,17 +3794,15 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
+@@ -3785,17 +3803,15 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
  		pPlayer->m_iMenu = Menu_ChooseTeam;
  		pPlayer->m_iJoiningState = PICKINGTEAM;
  
@@ -53,7 +62,7 @@ index 626b5b8..c2a95f6 100644
  				if (slot != MENU_SLOT_TEAM_SPECT && (IsCareer() || m_bSkipShowMenu))
  				{
  					// slot 6 - chooses randomize the appearance to model player
-@@ -3861,6 +3868,7 @@ LINK_HOOK_CLASS_CUSTOM_CHAIN(BOOL, CHalfLifeMultiplay, CSGameRules, FPlayerCanRe
+@@ -3861,6 +3877,7 @@ LINK_HOOK_CLASS_CUSTOM_CHAIN(BOOL, CHalfLifeMultiplay, CSGameRules, FPlayerCanRe
  
  BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPlayer)
  {
@@ -61,7 +70,7 @@ index 626b5b8..c2a95f6 100644
  #ifdef REGAMEDLL_ADD
  	if (forcerespawn.value <= 0)
  #endif
-@@ -3887,9 +3895,9 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+@@ -3887,9 +3904,9 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
  				// TODO: to be correct, need use time the real one starts of round, m_fRoundStartTimeReal instead of it.
  				// m_fRoundStartTime able to extend the time to 60 seconds when there is a remaining time of round.
  #ifdef REGAMEDLL_FIXES
@@ -73,10 +82,27 @@ index 626b5b8..c2a95f6 100644
  #endif
  				{
  					// If this player just connected and fadetoblack is on, then maybe
+@@ -4213,6 +4230,7 @@ void EXT_FUNC CHalfLifeMultiplay::__API_HOOK(PlayerGotWeapon)(CBasePlayer *pPlay
+ // What is the time in the future at which this weapon may spawn?
+ float CHalfLifeMultiplay::FlWeaponRespawnTime(CBasePlayerItem *pWeapon)
+ {
++	ClientPrint(pPlayer->pev, HUD_PRINTCONSOLE, UTIL_VarArgs("BBDBG FPCR spawns=%d menu=%d team=%d forcerespawn=%.1f\n", pPlayer->m_iNumSpawns, (int)pPlayer->m_iMenu, pPlayer->m_iTeam, forcerespawn.value));
+ #ifdef REGAMEDLL_ADD
+ 	return gpGlobals->time + weapon_respawn_time.value;
+ #else
 diff --git a/regamedll/dlls/player.cpp b/regamedll/dlls/player.cpp
-index 85a3d29..738fa02 100644
+index 85a3d29..f17c280 100644
 --- a/regamedll/dlls/player.cpp
 +++ b/regamedll/dlls/player.cpp
+@@ -5692,7 +5692,7 @@ void EXT_FUNC CBasePlayer::__API_HOOK(Spawn)()
+ 
+ #ifdef REGAMEDLL_FIXES
+ 	// Do not allow to do spawn, if player chooses a team or appearance.
+-	if (m_bJustConnected && m_iJoiningState == PICKINGTEAM) {
++	if (m_bJustConnected && m_iJoiningState != JOINED) {
+ 		return;
+ 	}
+ #endif
 @@ -10658,8 +10658,10 @@ bool EXT_FUNC CBasePlayer::__API_HOOK(GetIntoGame)()
  		AddAccount(startmoney.value, RT_INTO_GAME);
  	}
