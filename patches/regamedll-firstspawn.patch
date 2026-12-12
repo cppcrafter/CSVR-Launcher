@@ -1,5 +1,5 @@
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..c5ab755 100644
+index 626b5b8..7622c66 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
 @@ -3887,18 +3887,16 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
@@ -28,3 +28,37 @@ index 626b5b8..c5ab755 100644
  					return FALSE;
  				}
  			}
+@@ -3906,8 +3904,10 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+ 	}
+ 
+ 	// Player cannot respawn while in the Choose Appearance menu
++	ALERT(at_console, "BBDBG FPlayerCanRespawn entry numSpawns=%d menu=%d team=%d time=%.1f roundStart=%.1f\n", pPlayer->m_iNumSpawns, (int)pPlayer->m_iMenu, pPlayer->m_iTeam, gpGlobals->time, m_fRoundStartTime);
+ 	if (pPlayer->m_iMenu == Menu_ChooseAppearance)
+ 	{
++		ALERT(at_console, "BBDBG FPlayerCanRespawn -> FALSE (ChooseAppearance)\n");
+ 		return FALSE;
+ 	}
+ 
+diff --git a/regamedll/dlls/player.cpp b/regamedll/dlls/player.cpp
+index 85a3d29..5149000 100644
+--- a/regamedll/dlls/player.cpp
++++ b/regamedll/dlls/player.cpp
+@@ -10658,8 +10658,10 @@ bool EXT_FUNC CBasePlayer::__API_HOOK(GetIntoGame)()
+ 		AddAccount(startmoney.value, RT_INTO_GAME);
+ 	}
+ 
++	ALERT(at_console, "BBDBG GetIntoGame for %s spawns=%d menu=%d\n", STRING(pev->netname), m_iNumSpawns, (int)m_iMenu);
+ 	if (g_pGameRules->FPlayerCanRespawn(this))
+ 	{
++		ALERT(at_console, "BBDBG GetIntoGame -> Spawn\n");
+ 		Spawn();
+ 		CSGameRules()->CheckWinConditions();
+ 
+@@ -10678,6 +10680,7 @@ bool EXT_FUNC CBasePlayer::__API_HOOK(GetIntoGame)()
+ 	}
+ 	else
+ 	{
++		ALERT(at_console, "BBDBG GetIntoGame -> Observer\n");
+ 		pev->deadflag = DEAD_RESPAWNABLE;
+ 
+ 		MAKE_STRING_CLASS("player", pev);
