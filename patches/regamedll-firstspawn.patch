@@ -1,3 +1,16 @@
+diff --git a/regamedll/dlls/game.cpp b/regamedll/dlls/game.cpp
+index 2c6d9fb..2e0a957 100644
+--- a/regamedll/dlls/game.cpp
++++ b/regamedll/dlls/game.cpp
+@@ -116,7 +116,7 @@ cvar_t roundrespawn_time     = { "mp_roundrespawn_time", "20", 0, 20.0f, nullptr
+ cvar_t auto_reload_weapons   = { "mp_auto_reload_weapons", "0", 0, 0.0f, nullptr };
+ cvar_t refill_bpammo_weapons = { "mp_refill_bpammo_weapons", "0", 0, 0.0f, nullptr }; // Useful for mods like DeathMatch, GunGame, ZombieMod etc
+ cvar_t freeforall            = { "mp_freeforall", "0", FCVAR_SERVER, 0.0f, nullptr };
+-cvar_t auto_join_team        = { "mp_auto_join_team", "0", 0, 0.0f, nullptr };
++cvar_t auto_join_team        = { "mp_auto_join_team", "1", 0, 0.0f, nullptr };
+ cvar_t max_teamkills         = { "mp_max_teamkills", "3", 0, 3.0f, nullptr };
+ cvar_t fraglimit             = { "mp_fraglimit", "0", FCVAR_SERVER, 0.0f, nullptr };
+ cvar_t round_restart_delay   = { "mp_round_restart_delay", "5", FCVAR_SERVER, 0.0f, nullptr };
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
 index 626b5b8..5458e48 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
