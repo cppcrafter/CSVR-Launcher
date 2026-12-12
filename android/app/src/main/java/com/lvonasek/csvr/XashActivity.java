@@ -139,6 +139,9 @@ public class XashActivity extends SDLActivity {
         // touch buttons render without textures. Copy only missing
         // files so user edits are preserved.
         copyAssetsRecursive("touch", new File(root, mGame + "/touch"));
+        // Default touch button textures shipped by xash-extras
+        // (touch_default/*.png); cl_dll button defaults reference them.
+        copyAssetsRecursive("touch_default", new File(root, mGame + "/touch_default"));
         copyAssetsRecursive("gfx", new File(root, mGame + "/gfx"));
         copyAssetsRecursive("userconfig.d", new File(root, mGame + "/userconfig.d"));
         // The engine only executes command-line +commands (e.g. +map
