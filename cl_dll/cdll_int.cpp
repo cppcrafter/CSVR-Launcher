@@ -222,6 +222,18 @@ redraw the HUD.
 
 int DLLEXPORT HUD_Redraw( float time, int intermission )
 {
+	// BB: diagnostic for missing HUD on phone fallback
+	{
+		static float huddbg_next;
+		if( time > huddbg_next )
+		{
+			SCREENINFO si;
+			si.iSize = sizeof( si );
+			gEngfuncs.pfnGetScreenInfo( &si );
+			huddbg_next = time + 3.0f;
+			gEngfuncs.pfnCon_Printf( "HUDDBG Redraw t=%.1f inter=%i hide=%i health=%i scr=%ix%i flags=%i weap=%i\n", time, intermission, gHUD.m_iHideHUDDisplay, gHUD.m_Health.m_iHealth, si.iWidth, si.iHeight, si.iFlags, gHUD.m_Ammo.m_iAmmoType );
+		}
+	}
 	gHUD.Redraw( time, intermission );
 
 	return 1;
