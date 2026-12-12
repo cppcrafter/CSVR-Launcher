@@ -173,26 +173,10 @@ public class XashActivity extends SDLActivity {
                 fos.write("ui_menu_style 0\n".getBytes());
                 fos.close();
             }
-            // Without this the player joins a +map listen server as
-            // observer (round already >20s old by the time the client
-            // finishes loading): server sends HideWeapon bits 59,
-            // hiding HUD and viewmodel. listenserver.cfg is exec'd
-            // by the server before the client spawns.
-            File ls = new File(root, mGame + "/listenserver.cfg");
-            boolean hasForceRespawn = false;
-            if (ls.exists()) {
-                Scanner sc2 = new Scanner(new FileInputStream(ls));
-                while (sc2.hasNextLine()) {
-                    if (sc2.nextLine().contains("mp_forcerespawn")) { hasForceRespawn = true; break; }
-                }
-                sc2.close();
-            }
-            if (!hasForceRespawn) {
-                FileOutputStream fos2 = new FileOutputStream(ls, true);
-                fos2.write("mp_forcerespawn 1\n".getBytes());
-                fos2.close();
-                Log.d(TAG, "Patched " + ls.getPath());
-            }
+            // Observer-on-join (HUD hidden) is fixed server-side by
+            // patches/regamedll-firstspawn.patch: cvar/config routes
+            // are overwritten when the server DLL registers cvars
+            // and regenerates listenserver.cfg, so they cannot work.
         } catch (Exception e) {
             Log.d(TAG, "Failed to patch game config: " + e.getMessage());
         }

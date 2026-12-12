@@ -1,0 +1,30 @@
+diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
+index 626b5b8..c5ab755 100644
+--- a/regamedll/dlls/multiplay_gamerules.cpp
++++ b/regamedll/dlls/multiplay_gamerules.cpp
+@@ -3887,18 +3887,16 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+ 				// TODO: to be correct, need use time the real one starts of round, m_fRoundStartTimeReal instead of it.
+ 				// m_fRoundStartTime able to extend the time to 60 seconds when there is a remaining time of round.
+ #ifdef REGAMEDLL_FIXES
+-				if (gpGlobals->time > m_fRoundStartTimeReal + GetRoundRespawnTime())
++				// BB (CSVR phone port): on slow devices signon finishes
++				// >20s after round start, so a just-connected player was
++				// forced into observer (HUD hidden, no viewmodel) until
++				// next round. m_iNumSpawns==0 here (checked above), so
++				// this only affects first spawn: always allow it.
++				if (false && gpGlobals->time > m_fRoundStartTimeReal + GetRoundRespawnTime())
+ #else
+-				if (gpGlobals->time > m_fRoundStartTime + GetRoundRespawnTime())
++				if (false && gpGlobals->time > m_fRoundStartTime + GetRoundRespawnTime())
+ #endif
+ 				{
+-					// If this player just connected and fadetoblack is on, then maybe
+-					// the server admin doesn't want him peeking around.
+-					if (fadetoblack.value == FADETOBLACK_STAY)
+-					{
+-						UTIL_ScreenFade(pPlayer, Vector(0, 0, 0), 3, 3, 255, (FFADE_OUT | FFADE_STAYOUT));
+-					}
+-
+ 					return FALSE;
+ 				}
+ 			}
