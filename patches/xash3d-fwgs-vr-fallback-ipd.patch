@@ -1,5 +1,5 @@
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index 7e72e12..fa4c51c 100644
+index 7e72e12..3b9013f 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
 @@ -14,6 +14,7 @@ GNU General Public License for more details.
@@ -10,7 +10,25 @@ index 7e72e12..fa4c51c 100644
  #include "common.h"
  #include "client.h"
  #include "const.h"
-@@ -583,7 +584,10 @@ void V_PostRender( void )
+@@ -289,8 +290,15 @@ static void V_AdjustFov( float *fov_x, float *fov_y, float width, float height,
+ 		Cvar_SetValue("vr_zoomfix", 0);
+ 	}
+ 
+-	*fov_x *= VR_GetConfigFloat(VR_CONFIG_VIEWPORT_FOVX) / 90.0f;
+-	*fov_y *= VR_GetConfigFloat(VR_CONFIG_VIEWPORT_FOVY) / 90.0f;
++	/* CSVR patch: in flat fallback (no headset) the VR viewport FOV
++	 * config is never populated and stays 0, which zeroed the FOV and
++	 * produced a singular projection matrix (in-game view collapsed
++	 * to checker rectangles on a gray clear). Only scale by the VR
++	 * FOV when a real headset provided one. */
++	if( VR_GetConfigFloat(VR_CONFIG_VIEWPORT_FOVX) > 0.5f )
++		*fov_x *= VR_GetConfigFloat(VR_CONFIG_VIEWPORT_FOVX) / 90.0f;
++	if( VR_GetConfigFloat(VR_CONFIG_VIEWPORT_FOVY) > 0.5f )
++		*fov_y *= VR_GetConfigFloat(VR_CONFIG_VIEWPORT_FOVY) / 90.0f;
+ 	Cvar_LazySet("vr_superzoomed", superzoomed ? 1 : 0);
+ 	Cvar_LazySet("vr_zoomed", zoomed ? 1 : 0);
+ }
+@@ -583,7 +591,10 @@ void V_PostRender( void )
  	ref.dllFuncs.R_AllowFog( true );
  
  	qboolean leftEye = Cvar_VariableValue("vr_stereo_side") == 0;
