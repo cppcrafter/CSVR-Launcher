@@ -1,8 +1,16 @@
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..7622c66 100644
+index 626b5b8..5458e48 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
-@@ -3887,18 +3887,16 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+@@ -3861,6 +3861,7 @@ LINK_HOOK_CLASS_CUSTOM_CHAIN(BOOL, CHalfLifeMultiplay, CSGameRules, FPlayerCanRe
+ 
+ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPlayer)
+ {
++	ALERT(at_console, "BBDBG FPCR entry numSpawns=%d menu=%d team=%d joining=%d\n", pPlayer->m_iNumSpawns, (int)pPlayer->m_iMenu, pPlayer->m_iTeam, (int)pPlayer->m_iJoiningState);
+ #ifdef REGAMEDLL_ADD
+ 	if (forcerespawn.value <= 0)
+ #endif
+@@ -3887,18 +3888,16 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
  				// TODO: to be correct, need use time the real one starts of round, m_fRoundStartTimeReal instead of it.
  				// m_fRoundStartTime able to extend the time to 60 seconds when there is a remaining time of round.
  #ifdef REGAMEDLL_FIXES
@@ -28,7 +36,7 @@ index 626b5b8..7622c66 100644
  					return FALSE;
  				}
  			}
-@@ -3906,8 +3904,10 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+@@ -3906,8 +3905,10 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
  	}
  
  	// Player cannot respawn while in the Choose Appearance menu

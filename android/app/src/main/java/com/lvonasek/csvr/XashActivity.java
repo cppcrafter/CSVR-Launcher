@@ -330,6 +330,9 @@ public class XashActivity extends SDLActivity {
         if (!argv.contains("ui_menu_style")) {
             argv += " +ui_menu_style 0";
         }
+        if (!argv.contains("developer")) {
+            argv += " +developer 1";
+        }
         return argv.split(" ");
     }
 
