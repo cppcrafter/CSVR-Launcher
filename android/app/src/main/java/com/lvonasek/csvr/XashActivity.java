@@ -132,6 +132,15 @@ public class XashActivity extends SDLActivity {
             copyAssets("models/shield", new File(models, "shield"));
         }
         copyAssets("sprites", new File(root, mGame + "/sprites"));
+        // CSVR extras the engine expects inside the game folder but a
+        // vanilla cstrike/valve copy does not have: on-screen touch
+        // button textures (touch/gfx/*.png), menu shell buttons (gfx/)
+        // and default VR/phone cvars (userconfig.d). Without them the
+        // touch buttons render without textures. Copy only missing
+        // files so user edits are preserved.
+        copyAssetsRecursive("touch", new File(root, mGame + "/touch"));
+        copyAssetsRecursive("gfx", new File(root, mGame + "/gfx"));
+        copyAssetsRecursive("userconfig.d", new File(root, mGame + "/userconfig.d"));
         nativeSetenv("xr_manufacturer", Build.MANUFACTURER.toUpperCase());
         // Haptics are VR-only accessories; never fail startup on phones.
         try {
@@ -276,6 +285,12 @@ public class XashActivity extends SDLActivity {
 
         String argv = getIntent().getStringExtra("argv");
         if (argv == null) argv = "-console -log";
+        // CS-style main menu (ui_menu_style=1) has no singleplayer entry
+        // (New Game/Save-Load are hidden). Force the classic menu so
+        // "New Game" -> local listen-server map is available on phones.
+        if (!argv.contains("ui_menu_style")) {
+            argv += " +ui_menu_style 0";
+        }
         return argv.split(" ");
     }
 
@@ -315,6 +330,20 @@ public class XashActivity extends SDLActivity {
             }
         }
         return false;
+    }
+
+    // Recursive variant of copyAssets: assets may contain nested
+    // folders (touch/gfx/, cmd/...). Only missing files are copied.
+    private void copyAssetsRecursive(String from, File to) {
+        String[] entries = getAssetsList(false, from);
+        if (entries.length == 0) {
+            copyAsset(from, to, false);
+            return;
+        }
+        to.mkdirs();
+        for (String entry : entries) {
+            copyAssetsRecursive(from + "/" + entry, new File(to, entry));
+        }
     }
 
     private void copyAssets(String from, File to) {

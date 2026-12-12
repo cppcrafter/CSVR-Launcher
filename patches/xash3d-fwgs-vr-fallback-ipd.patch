@@ -23,10 +23,26 @@ index 7e72e12..fa4c51c 100644
  		ref.dllFuncs.R_EndFrame();
  		V_CheckGammaEnd();
 diff --git a/engine/common/host_vr.c b/engine/common/host_vr.c
-index 0f61bcc..d342060 100644
+index 0f61bcc..5d71187 100644
 --- a/engine/common/host_vr.c
 +++ b/engine/common/host_vr.c
-@@ -255,6 +255,11 @@ void Host_VRInit( void )
+@@ -63,6 +63,7 @@ CVAR_DEFINE_AUTO( vr_player_yaw, "0", FCVAR_MOVEVARS, "Yaw angle of the player"
+ CVAR_DEFINE_AUTO( vr_shielded, "0", FCVAR_MOVEVARS, "Player is covered by shield" );
+ CVAR_DEFINE_AUTO( vr_spectator, "0", FCVAR_MOVEVARS, "Is the game in spectator mode?" );
+ CVAR_DEFINE_AUTO( vr_stereo_side, "0", FCVAR_MOVEVARS, "Eye being drawn" );
++CVAR_DEFINE_AUTO( vr_headset_available, "0", FCVAR_MOVEVARS, "1=OpenXR headset is usable (ref uses HMD camera)" );
+ CVAR_DEFINE_AUTO( vr_vignette_amount, "0", FCVAR_MOVEVARS, "Amount of rendered vignette" );
+ CVAR_DEFINE_AUTO( vr_weapon_anim, "1", FCVAR_MOVEVARS, "Disabling animations for motion controls" );
+ CVAR_DEFINE_AUTO( vr_weapon_calibration_on, "0", FCVAR_MOVEVARS, "Tool to calibrate weapons" );
+@@ -148,6 +149,7 @@ void Host_VRInit( void )
+ 	Cvar_RegisterVariable( &vr_camera_y );
+ 	Cvar_RegisterVariable( &vr_camera_z );
+ 	Cvar_RegisterVariable( &vr_force2d );
++	Cvar_RegisterVariable( &vr_headset_available );
+ 	Cvar_RegisterVariable( &vr_gamemode );
+ 	Cvar_RegisterVariable( &vr_hand_active );
+ 	Cvar_RegisterVariable( &vr_hand_click );
+@@ -255,6 +257,24 @@ void Host_VRInit( void )
  
  bool Host_VRInitFrame( void )
  {
@@ -34,11 +50,24 @@ index 0f61bcc..d342060 100644
 +	 * path, no VR session/renderer at all. Previously VR_Init exited
 +	 * the process: black screen, then instant crash on exit. */
 +	if (!VR_IsAvailable())
++	{
++		/* Flat fallback: tell the ref/client there is no HMD so the
++		 * VR camera (zero angles without a headset) never overrides
++		 * the normal mouse/touch view, and disable VR 6DoF offsets
++		 * and viewmodel transforms. */
++		static bool flatInitDone = false;
++		if (!flatInitDone) {
++			flatInitDone = true;
++			Cvar_SetValue( "vr_headset_available", 0 );
++			Cvar_SetValue( "vr_6dof", 0 );
++		}
 +		return true;
++	}
++	Cvar_SetValue( "vr_headset_available", 1 );
  	static bool firstFrame = true;
  	engine_t* engine = VR_GetEngine();
  	if (firstFrame) {
-@@ -281,6 +286,10 @@ bool Host_VRInitFrame( void )
+@@ -281,6 +301,10 @@ bool Host_VRInitFrame( void )
  
  void Host_VRClientFrame( void )
  {
@@ -49,7 +78,7 @@ index 0f61bcc..d342060 100644
  	engine_t* engine = VR_GetEngine();
  	for (int eye = 0; eye < ovrMaxNumEyes; eye++) {
  		Cvar_SetValue("vr_stereo_side", eye);
-@@ -294,6 +303,10 @@ void Host_VRClientFrame( void )
+@@ -294,6 +318,10 @@ void Host_VRClientFrame( void )
  
  void Host_VRInputFrame( void )
  {
@@ -243,3 +272,61 @@ index 44e8e88..c359a42 100644
  	// Update controllers
  	IN_VRInputFrame(engine);
  
+diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
+index b2ab0e9..fba4e73 100644
+--- a/ref/gl/gl2_shim/gl2_shim.c
++++ b/ref/gl/gl2_shim/gl2_shim.c
+@@ -1000,6 +1000,24 @@ static void (APIENTRY *rpglTexImage2D)( GLenum target, GLint level, GLint intern
+ static void APIENTRY GL2_TexImage2D( GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const GLvoid *pixels )
+ {
+ 	void *data = (void *)pixels;
++	/* GLES3 core dropped legacy luminance/intensity texel formats:
++	 * uploading with format=GL_LUMINANCE (or GL_LUMINANCE_ALPHA /
++	 * GL_INTENSITY*) fails with GL_INVALID_ENUM, leaving the texture
++	 * empty (missing glyphs, broken 2D sprites/buttons). Translate to
++	 * the GLES3 equivalents; the client data layout is unchanged. */
++	if( format == GL_LUMINANCE || format == GL_INTENSITY )
++		format = GL_RED;
++	else if( format == GL_LUMINANCE_ALPHA )
++		format = GL_RG;
++	if( internalformat == GL_LUMINANCE || internalformat == GL_LUMINANCE4 ||
++	    internalformat == GL_LUMINANCE8 || internalformat == GL_LUMINANCE12 ||
++	    internalformat == GL_LUMINANCE16 || internalformat == GL_INTENSITY ||
++	    internalformat == GL_INTENSITY4 || internalformat == GL_INTENSITY8 ||
++	    internalformat == GL_INTENSITY12 || internalformat == GL_INTENSITY16 )
++		internalformat = GL_RED;
++	else if( internalformat == GL_LUMINANCE8_ALPHA8 || internalformat == GL_LUMINANCE_ALPHA ||
++	         internalformat == GL_INTENSITY_ALPHA || internalformat == GL_INTENSITY8_ALPHA8 )
++		internalformat = GL_RG8;
+ 	if( pixels && format == GL_RGBA && (
+ 		internalformat == GL_RGB ||
+ 		internalformat == GL_RGB8 ||
+diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
+index 2b01e53..33e97d0 100644
+--- a/ref/gl/gl_rmain.c
++++ b/ref/gl/gl_rmain.c
+@@ -369,8 +369,13 @@ void R_SetupFrustum( void )
+ 	gEngfuncs.Cvar_SetValue("vr_player_pitch", RI.viewangles[0]);
+ 	gEngfuncs.Cvar_SetValue("vr_player_yaw", RI.viewangles[1]);
+ 
+-	// Use VR camera angles only when not zoomed
+-	if ((gEngfuncs.pfnGetCvarFloat("vr_zoomed") < 1) || (gEngfuncs.pfnGetCvarFloat("vr_zoomfix") > 0))
++	// Use VR camera angles only when not zoomed and a headset is
++	// actually present. Without this guard, on plain phones (flat
++	// fallback) the view angles were overwritten with the zeroed
++	// vr_hmd_* cvars: camera stuck looking straight ahead (+X,
++	// level), touch/mouse look had no effect.
++	qboolean vrHeadset = gEngfuncs.pfnGetCvarFloat("vr_headset_available") > 0.5f;
++	if (vrHeadset && ((gEngfuncs.pfnGetCvarFloat("vr_zoomed") < 1) || (gEngfuncs.pfnGetCvarFloat("vr_zoomfix") > 0)))
+ 	{
+ 		// VR camera
+ 		RI.viewangles[0] = gEngfuncs.pfnGetCvarFloat("vr_hmd_pitch");
+@@ -398,7 +403,7 @@ void R_SetupFrustum( void )
+ 
+ 	// VR camera translation
+ 	float scale = gEngfuncs.pfnGetCvarFloat("vr_worldscale");
+-	if (gEngfuncs.pfnGetCvarFloat("vr_6dof") > 0) {
++	if (vrHeadset && (gEngfuncs.pfnGetCvarFloat("vr_6dof") > 0)) {
+ 		vec3_t fwd = {RI.vforward[0], RI.vforward[1], 0.0f};
+ 		vec3_t right = {RI.vright[0], RI.vright[1], 0.0f};
+ 		VectorNormalize(fwd);
