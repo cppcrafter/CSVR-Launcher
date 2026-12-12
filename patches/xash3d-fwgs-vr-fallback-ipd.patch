@@ -107,6 +107,22 @@ index 0f61bcc..5d71187 100644
  	// Get VR input
  	bool rightHanded = Cvar_VariableValue("cl_righthand") > 0;
  	int primaryController = rightHanded ? 1 : 0;
+diff --git a/engine/common/imagelib/img_wad.c b/engine/common/imagelib/img_wad.c
+index 1451375..949ad08 100644
+--- a/engine/common/imagelib/img_wad.c
++++ b/engine/common/imagelib/img_wad.c
+@@ -213,8 +213,10 @@ qboolean Image_LoadSPR( const char *name, const byte *buffer, fs_offset_t filesi
+ 
+ 	if( image.hint == IL_HINT_HL )
+ 	{
++		// BB: sprites/HUD load before any palette from WAD textures;
++		// install the HL palette instead of failing (mirrors Q1 branch)
+ 		if( !image.d_currentpal )
+-			return false;
++			Image_GetPaletteHL();
+ 	}
+ 	else if( image.hint == IL_HINT_Q1 )
+ 	{
 diff --git a/engine/platform/android/android.c b/engine/platform/android/android.c
 index f71013a..79f3cb1 100644
 --- a/engine/platform/android/android.c
