@@ -21,6 +21,12 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
+      # VR fallback on devices without OpenXR (phones) + IPD override from
+      # the launcher. The engine lives in a submodule, so the fix is kept
+      # as a patch in this repo and applied here before the build.
+      - name: Apply xash3d-fwgs VR fallback / IPD patch
+        run: patch --forward -p1 -d 3rdparty/xash3d-fwgs < patches/xash3d-fwgs-vr-fallback-ipd.patch
+
       - name: Fetch YaPB Graphs from DB (optional)
         continue-on-error: true
         timeout-minutes: 3

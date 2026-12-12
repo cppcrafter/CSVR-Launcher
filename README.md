@@ -18,8 +18,8 @@ You have to own the [game on Steam](https://store.steampowered.com/app/10/Counte
 After that, just install the APK and run.
 
 On modern Android (11+) the app now opens a launcher first: pick the folder
-containing `cstrike` and `valve`, grant "All files" access, optionally set DPI
-(= in-game sensitivity), map and FPS limit, then press Launch. See
+containing `cstrike` and `valve`, grant "All files" access, optionally set IPD, map and FPS limit, then
+press Launch. On a plain phone without OpenXR it falls back to flat 2D. See
 [ANDROID_LAUNCHER.md](ANDROID_LAUNCHER.md).
 
 ## Configuration (CVars)

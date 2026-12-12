@@ -1,0 +1,207 @@
+diff --git a/engine/common/host_vr.c b/engine/common/host_vr.c
+index 0f61bcc..d342060 100644
+--- a/engine/common/host_vr.c
++++ b/engine/common/host_vr.c
+@@ -255,6 +255,11 @@ void Host_VRInit( void )
+ 
+ bool Host_VRInitFrame( void )
+ {
++	/* CSVR patch: no OpenXR runtime (plain phone) -> flat 2D client
++	 * path, no VR session/renderer at all. Previously VR_Init exited
++	 * the process: black screen, then instant crash on exit. */
++	if (!VR_IsAvailable())
++		return true;
+ 	static bool firstFrame = true;
+ 	engine_t* engine = VR_GetEngine();
+ 	if (firstFrame) {
+@@ -281,6 +286,10 @@ bool Host_VRInitFrame( void )
+ 
+ void Host_VRClientFrame( void )
+ {
++	if (!VR_IsAvailable()) {
++		Host_ClientFrame();
++		return;
++	}
+ 	engine_t* engine = VR_GetEngine();
+ 	for (int eye = 0; eye < ovrMaxNumEyes; eye++) {
+ 		Cvar_SetValue("vr_stereo_side", eye);
+@@ -294,6 +303,10 @@ void Host_VRClientFrame( void )
+ 
+ void Host_VRInputFrame( void )
+ {
++	if (!VR_IsAvailable()) {
++		Host_InputFrame();
++		return;
++	}
+ 	// Get VR input
+ 	bool rightHanded = Cvar_VariableValue("cl_righthand") > 0;
+ 	int primaryController = rightHanded ? 1 : 0;
+diff --git a/engine/platform/android/android.c b/engine/platform/android/android.c
+index f71013a..79f3cb1 100644
+--- a/engine/platform/android/android.c
++++ b/engine/platform/android/android.c
+@@ -46,6 +46,10 @@ void Android_InitVR( void )
+ {
+ 	//Set VR platform flags
+ 	char* manufacturer = getenv("xr_manufacturer");
++	/* CSVR patch: xr_manufacturer is set from Java; never strcmp(NULL)
++	 * if the env var is missing (race with SDL thread start). */
++	if (!manufacturer)
++		manufacturer = "";
+ 	if (strcmp(manufacturer, "PLAY FOR DREAM") == 0) {
+ 		VR_SetPlatformFLag(VR_PLATFORM_CONTROLLER_QUEST, true);
+ 		VR_SetPlatformFLag(VR_PLATFORM_EXTENSION_INSTANCE, true);
+diff --git a/engine/vr/VrBase.c b/engine/vr/VrBase.c
+index 27f9f29..d23c406 100644
+--- a/engine/vr/VrBase.c
++++ b/engine/vr/VrBase.c
+@@ -11,6 +11,10 @@
+ static bool vr_platform[VR_PLATFORM_MAX];
+ static engine_t vr_engine;
+ int vr_initialized = 0;
++/* CSVR patch: false when no OpenXR runtime/system is present (plain
++ * phone). The host then falls back to the flat 2D client instead of
++ * the process exiting on VR_Init failure. */
++static bool vr_available = false;
+ 
+ static bool g_hasAndroidCreateInstanceExt = false;
+ static bool g_hasPerfSettingsExt = false;
+@@ -76,7 +80,8 @@ void VR_Init( void* system, const char* name, int version ) {
+ 		extensions[extensionsCount++] = XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME;
+ 	} else {
+ 		ALOGE("OpenXR runtime does not support %s", XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME);
+-		exit(1);
++		ALOGE("VR unavailable, falling back to flat 2D mode");
++		return;
+ 	}
+ 
+ 	g_hasAndroidCreateInstanceExt =
+@@ -144,7 +149,8 @@ void VR_Init( void* system, const char* name, int version ) {
+ 	OXR(initResult = xrCreateInstance(&instanceCreateInfo, &vr_engine.appState.Instance));
+ 	if (initResult != XR_SUCCESS) {
+ 		ALOGE("Failed to create XR instance: %d.", initResult);
+-		exit(1);
++		ALOGE("VR unavailable, falling back to flat 2D mode");
++		return;
+ 	}
+ 
+ 	XrInstanceProperties instanceInfo;
+@@ -168,7 +174,8 @@ void VR_Init( void* system, const char* name, int version ) {
+ 	OXR(initResult = xrGetSystem(vr_engine.appState.Instance, &systemGetInfo, &systemId));
+ 	if (initResult != XR_SUCCESS) {
+ 		ALOGE("Failed to get system.");
+-		exit(1);
++		ALOGE("VR unavailable, falling back to flat 2D mode");
++		return;
+ 	}
+ 
+ #ifdef ANDROID
+@@ -187,6 +194,7 @@ void VR_Init( void* system, const char* name, int version ) {
+ 	vr_engine.appState.MainThreadTid = gettid();
+ #endif
+ 	vr_engine.appState.SystemId = systemId;
++	vr_available = true;
+ 	vr_initialized = 1;
+ }
+ 
+@@ -222,7 +230,8 @@ void VR_EnterVR( engine_t* engine ) {
+ 	OXR(initResult = xrCreateSession(engine->appState.Instance, &sessionCreateInfo, &engine->appState.Session));
+ 	if (initResult != XR_SUCCESS) {
+ 		ALOGE("Failed to create XR session: %d.", initResult);
+-		exit(1);
++		vr_available = false;
++		return;
+ 	}
+ 
+ 	XrReferenceSpaceCreateInfo spaceCreateInfo = {};
+@@ -292,6 +301,10 @@ engine_t* VR_GetEngine( void ) {
+ 	return &vr_engine;
+ }
+ 
++bool VR_IsAvailable( void ) {
++	return vr_available;
++}
++
+ bool VR_GetPlatformFlag(enum VRPlatformFlag flag) {
+ 	return vr_platform[flag];
+ }
+diff --git a/engine/vr/VrBase.h b/engine/vr/VrBase.h
+index 69ebd5d..e20e7eb 100644
+--- a/engine/vr/VrBase.h
++++ b/engine/vr/VrBase.h
+@@ -139,6 +139,7 @@ enum VRPlatformFlag {
+ };
+ 
+ void VR_Init( void* system, const char* name, int version );
++bool VR_IsAvailable( void );
+ void VR_Destroy( engine_t* engine );
+ void VR_EnterVR( engine_t* engine );
+ void VR_LeaveVR( engine_t* engine );
+diff --git a/engine/vr/VrRenderer.c b/engine/vr/VrRenderer.c
+index 44e8e88..0266ed4 100644
+--- a/engine/vr/VrRenderer.c
++++ b/engine/vr/VrRenderer.c
+@@ -4,6 +4,8 @@
+ 
+ #include <assert.h>
+ #include <malloc.h>
++#include <math.h>
++#include <stdlib.h>
+ #include <string.h>
+ 
+ XrFovf fov;
+@@ -281,6 +283,54 @@ bool VR_InitFrame( engine_t* engine ) {
+ 			&projectionCountOutput,
+ 			projections));
+ 
++	/* CSVR patch: launcher IPD override. CSVR_IPD_MM (millimetres,
++	 * 40..90) scales the offset of each eye along the eye-separation
++	 * axis, so the perceived stereo separation matches the user's
++	 * IPD instead of the headset's physical one. Unset/0 = headset IPD. */
++	{
++		static float ipdScale = -1.0f;
++		if (ipdScale < 0.0f) {
++			const char* ipdEnv = getenv("CSVR_IPD_MM");
++			float wantMm = ipdEnv ? atof(ipdEnv) : 0.0f;
++			XrVector3f sep = {
++				projections[1].pose.position.x - projections[0].pose.position.x,
++				projections[1].pose.position.y - projections[0].pose.position.y,
++				projections[1].pose.position.z - projections[0].pose.position.z };
++			float physicalMm = sqrtf(sep.x * sep.x + sep.y * sep.y + sep.z * sep.z) * 1000.0f;
++			if (wantMm < 40.0f || wantMm > 90.0f) {
++				ipdScale = 0.0f;
++			} else if (physicalMm > 1.0f) {
++				ipdScale = wantMm / physicalMm;
++			}
++			/* degenerate first frame: leave ipdScale < 0 and retry next frame */
++		}
++		if (ipdScale > 0.0f && fabsf(ipdScale - 1.0f) > 0.001f) {
++			XrVector3f sep = {
++				projections[1].pose.position.x - projections[0].pose.position.x,
++				projections[1].pose.position.y - projections[0].pose.position.y,
++				projections[1].pose.position.z - projections[0].pose.position.z };
++			float len = sqrtf(sep.x * sep.x + sep.y * sep.y + sep.z * sep.z);
++			if (len > 1e-6f) {
++				XrVector3f dir = { sep.x / len, sep.y / len, sep.z / len };
++				XrVector3f center = {
++					(projections[0].pose.position.x + projections[1].pose.position.x) * 0.5f,
++					(projections[0].pose.position.y + projections[1].pose.position.y) * 0.5f,
++					(projections[0].pose.position.z + projections[1].pose.position.z) * 0.5f };
++				for (int eye = 0; eye < ovrMaxNumEyes; eye++) {
++					XrVector3f off = {
++						projections[eye].pose.position.x - center.x,
++						projections[eye].pose.position.y - center.y,
++						projections[eye].pose.position.z - center.z };
++					float along = off.x * dir.x + off.y * dir.y + off.z * dir.z;
++					float extra = along * (ipdScale - 1.0f);
++					projections[eye].pose.position.x += dir.x * extra;
++					projections[eye].pose.position.y += dir.y * extra;
++					projections[eye].pose.position.z += dir.z * extra;
++				}
++			}
++		}
++	}
++
+ 	// Update controllers
+ 	IN_VRInputFrame(engine);
+ 

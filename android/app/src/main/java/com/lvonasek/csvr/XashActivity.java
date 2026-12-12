@@ -155,7 +155,11 @@ public class XashActivity extends SDLActivity {
     public void onDestroy()
     {
         super.onDestroy();
-        HapticsAPI.onDestroy();
+        try {
+            HapticsAPI.onDestroy();
+        } catch (Exception e) {
+            Log.w(TAG, "Haptics cleanup failed", e);
+        }
 
         // Now that we don't exit from native code, we need to exit here, resetting
         // application state (actually global variables that we don't cleanup on exit)
@@ -240,6 +244,20 @@ public class XashActivity extends SDLActivity {
         String basedir = getIntent().getStringExtra("basedir");
         if (basedir == null || basedir.trim().isEmpty()) basedir = mRoot;
         nativeSetenv("XASH3D_BASEDIR", basedir);
+
+        // Set here, not only in onCreate: getArguments() runs on the SDL
+        // thread right before native main(), i.e. before Android_InitVR()
+        // reads xr_manufacturer. Setting it only in onCreate raced with
+        // the SDL thread and could leave the env var unset (NULL strcmp
+        // in native code -> crash shortly after launch).
+        nativeSetenv("xr_manufacturer", Build.MANUFACTURER.toUpperCase());
+
+        // IPD override from the launcher, consumed by the patched engine
+        // (patches/xash3d-fwgs-vr-fallback-ipd.patch). 0/absent = headset IPD.
+        int ipdMm = getIntent().getIntExtra("ipd", 0);
+        if (ipdMm >= 40 && ipdMm <= 90) {
+            nativeSetenv("CSVR_IPD_MM", String.valueOf(ipdMm));
+        }
 
         String gamelibdir = getIntent().getStringExtra("gamelibdir");
         if (gamelibdir != null) nativeSetenv("XASH3D_GAMELIBDIR", gamelibdir);

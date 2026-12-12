@@ -84,25 +84,25 @@
             android:layout_height="wrap_content" />
 
         <TextView
-            android:id="@+id/tv_dpi"
+            android:id="@+id/tv_ipd"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="DPI: 320"
+            android:text="IPD: авто"
             android:textColor="#ffffff"
             android:textSize="16sp"
             android:textStyle="bold" />
 
         <SeekBar
-            android:id="@+id/seek_dpi"
+            android:id="@+id/seek_ipd"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="520" />
+            android:max="21" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="DPI задаёт чувствительность прицеливания в игре: sensitivity = DPI / 160."
+            android:text="IPD — расстояние между зрачками (55–75 мм). «Авто» = как у шлема. На телефоне без шлема не применяется."
             android:textColor="#aaaaaa"
             android:textSize="13sp" />
 

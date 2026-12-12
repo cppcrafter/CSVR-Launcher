@@ -29,7 +29,7 @@ import java.util.Locale;
 
 /**
  * CSVR launcher: picks the folder that contains cstrike/ and valve/,
- * DPI (mapped to the engine "sensitivity" cvar), map and fps limit,
+ * IPD override (mm, for VR headsets), map and fps limit,
  * then starts XashActivity with those parameters.
  */
 public class LauncherActivity extends Activity {
@@ -39,12 +39,13 @@ public class LauncherActivity extends Activity {
     private static final String PREFS = "csvr_launcher";
     private static final String KEY_PATH = "game_path";
     private static final String KEY_GAME = "game";
-    private static final String KEY_DPI = "dpi";
+    private static final String KEY_IPD = "ipd";
     private static final String KEY_MAP = "map";
     private static final String KEY_FPS = "fps";
 
-    private static final int DPI_MIN = 120;
-    private static final int DPI_MAX = 640;
+    // IPD slider position 0 = auto (headset IPD), 1..21 = 55..75 mm.
+    private static final int IPD_MIN_MM = 55;
+    private static final int IPD_MAX_MM = 75;
 
     /** Official CS 1.6 maps, used when maps/*.bsp cannot be listed. */
     private static final List<String> OFFICIAL_MAPS = Arrays.asList(
@@ -57,8 +58,8 @@ public class LauncherActivity extends Activity {
     private SharedPreferences prefs;
     private EditText etPath;
     private TextView tvStatus;
-    private TextView tvDpi;
-    private SeekBar seekDpi;
+    private TextView tvIpd;
+    private SeekBar seekIpd;
     private Spinner spinnerGame;
     private Spinner spinnerMap;
     private Spinner spinnerFps;
@@ -73,8 +74,8 @@ public class LauncherActivity extends Activity {
 
         etPath = findViewById(R.id.et_path);
         tvStatus = findViewById(R.id.tv_status);
-        tvDpi = findViewById(R.id.tv_dpi);
-        seekDpi = findViewById(R.id.seek_dpi);
+        tvIpd = findViewById(R.id.tv_ipd);
+        seekIpd = findViewById(R.id.seek_ipd);
         spinnerGame = findViewById(R.id.spinner_game);
         spinnerMap = findViewById(R.id.spinner_map);
         spinnerFps = findViewById(R.id.spinner_fps);
@@ -101,16 +102,16 @@ public class LauncherActivity extends Activity {
         etPath.setText(savedPath);
         String savedGame = prefs.getString(KEY_GAME, "cstrike");
         spinnerGame.setSelection("valve".equals(savedGame) ? 1 : 0);
-        seekDpi.setMax(DPI_MAX - DPI_MIN);
-        seekDpi.setProgress(clamp(prefs.getInt(KEY_DPI, deviceDpi()), DPI_MIN, DPI_MAX) - DPI_MIN);
+        seekIpd.setMax(IPD_MAX_MM - IPD_MIN_MM + 1);
+        seekIpd.setProgress(clamp(prefs.getInt(KEY_IPD, 0), 0, IPD_MAX_MM - IPD_MIN_MM + 1));
         spinnerFps.setSelection(Arrays.asList(
                 "60", "90", "120", "144", "240", "0 (без лимита)")
                 .indexOf(prefs.getString(KEY_FPS, "120")));
         if (spinnerFps.getSelectedItemPosition() < 0) spinnerFps.setSelection(2);
 
-        seekDpi.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        seekIpd.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                updateDpiLabel();
+                updateIpdLabel();
             }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
             @Override public void onStopTrackingTouch(SeekBar sb) { }
@@ -139,7 +140,7 @@ public class LauncherActivity extends Activity {
             findViewById(R.id.btn_refresh_maps).setEnabled(checked);
         });
 
-        updateDpiLabel();
+        updateIpdLabel();
         validateAndRefreshMaps();
     }
 
@@ -274,25 +275,17 @@ public class LauncherActivity extends Activity {
         if (pos >= 0) spinnerMap.setSelection(pos);
     }
 
-    // ---- DPI -------------------------------------------------------------
+    // ---- IPD -------------------------------------------------------------
 
-    private int deviceDpi() {
-        return clamp(getResources().getDisplayMetrics().densityDpi, DPI_MIN, DPI_MAX);
+    /** Slider 0 = auto (headset IPD); 1..21 maps to 55..75 mm. 0 mm returned for auto. */
+    private int selectedIpdMm() {
+        int pos = seekIpd.getProgress();
+        return pos == 0 ? 0 : IPD_MIN_MM + pos - 1;
     }
 
-    private int selectedDpi() {
-        return DPI_MIN + seekDpi.getProgress();
-    }
-
-    /** 320 DPI == чувствительность 2.0 (дефолт движка 3.0 == 480 DPI). */
-    static float dpiToSensitivity(int dpi) {
-        return dpi / 160.0f;
-    }
-
-    private void updateDpiLabel() {
-        int dpi = selectedDpi();
-        tvDpi.setText(String.format(Locale.ROOT, "DPI: %d  (чувствительность в игре: %.2f)",
-                dpi, dpiToSensitivity(dpi)));
+    private void updateIpdLabel() {
+        int mm = selectedIpdMm();
+        tvIpd.setText(mm == 0 ? "IPD: авто (как у шлема)" : "IPD: " + mm + " мм");
     }
 
     // ---- all-files access (Android 11+) ----------------------------------
@@ -328,14 +321,23 @@ public class LauncherActivity extends Activity {
             validateAndRefreshMaps();
             return;
         }
+        // The engine hard-fails without the shared valve/ data, so refuse
+        // to launch a folder that will only crash with a black screen.
+        if (!new File(baseDir, "valve").isDirectory()) {
+            Toast.makeText(this, "Нет папки valve в " + base +
+                    ". Положите cstrike и valve рядом (как в Counter-Strike 1.6).",
+                    Toast.LENGTH_LONG).show();
+            validateAndRefreshMaps();
+            return;
+        }
         if (!hasAllFilesAccess() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                && !new File(baseDir, game).canRead()) {
+                && (!new File(baseDir, game).canRead() || !new File(baseDir, "valve").canRead())) {
             Toast.makeText(this, "Нет доступа к папке. Включите \"Все файлы\" для приложения.",
                     Toast.LENGTH_LONG).show();
             return;
         }
 
-        int dpi = selectedDpi();
+        int ipdMm = selectedIpdMm();
         String fpsRaw = String.valueOf(spinnerFps.getSelectedItem());
         int fps = 0;
         try {
@@ -348,13 +350,12 @@ public class LauncherActivity extends Activity {
         prefs.edit()
                 .putString(KEY_PATH, base)
                 .putString(KEY_GAME, game)
-                .putInt(KEY_DPI, dpi)
+                .putInt(KEY_IPD, ipdMm)
                 .putString(KEY_MAP, map)
                 .putString(KEY_FPS, fpsRaw)
                 .apply();
 
         StringBuilder argv = new StringBuilder("-console -log");
-        argv.append(" +sensitivity ").append(String.format(Locale.ROOT, "%.2f", dpiToSensitivity(dpi)));
         if (fps > 0) argv.append(" +fps_max ").append(fps);
         if (!map.isEmpty()) argv.append(" +map ").append(map);
 
@@ -362,7 +363,7 @@ public class LauncherActivity extends Activity {
         intent.putExtra("basedir", base);
         intent.putExtra("gamedir", game);
         intent.putExtra("argv", argv.toString());
-        intent.putExtra("dpi", dpi);
+        intent.putExtra("ipd", ipdMm);
         intent.putExtra("map", map);
         startActivity(intent);
         finish();
