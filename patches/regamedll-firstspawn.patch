@@ -12,7 +12,7 @@ index 2c6d9fb..2e0a957 100644
  cvar_t fraglimit             = { "mp_fraglimit", "0", FCVAR_SERVER, 0.0f, nullptr };
  cvar_t round_restart_delay   = { "mp_round_restart_delay", "5", FCVAR_SERVER, 0.0f, nullptr };
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..0c83b90 100644
+index 626b5b8..0176aa2 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
 @@ -3753,6 +3753,24 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
@@ -82,14 +82,6 @@ index 626b5b8..0c83b90 100644
  #endif
  				{
  					// If this player just connected and fadetoblack is on, then maybe
-@@ -4213,6 +4230,7 @@ void EXT_FUNC CHalfLifeMultiplay::__API_HOOK(PlayerGotWeapon)(CBasePlayer *pPlay
- // What is the time in the future at which this weapon may spawn?
- float CHalfLifeMultiplay::FlWeaponRespawnTime(CBasePlayerItem *pWeapon)
- {
-+	ClientPrint(pPlayer->pev, HUD_PRINTCONSOLE, UTIL_VarArgs("BBDBG FPCR spawns=%d menu=%d team=%d forcerespawn=%.1f\n", pPlayer->m_iNumSpawns, (int)pPlayer->m_iMenu, pPlayer->m_iTeam, forcerespawn.value));
- #ifdef REGAMEDLL_ADD
- 	return gpGlobals->time + weapon_respawn_time.value;
- #else
 diff --git a/regamedll/dlls/player.cpp b/regamedll/dlls/player.cpp
 index 85a3d29..f17c280 100644
 --- a/regamedll/dlls/player.cpp
