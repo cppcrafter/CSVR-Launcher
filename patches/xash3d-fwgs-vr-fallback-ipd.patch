@@ -107,8 +107,24 @@ index 0f61bcc..5d71187 100644
  	// Get VR input
  	bool rightHanded = Cvar_VariableValue("cl_righthand") > 0;
  	int primaryController = rightHanded ? 1 : 0;
+diff --git a/engine/common/imagelib/img_utils.c b/engine/common/imagelib/img_utils.c
+index d01f1e8..5041de3 100644
+--- a/engine/common/imagelib/img_utils.c
++++ b/engine/common/imagelib/img_utils.c
+@@ -1232,7 +1232,11 @@ qboolean Image_AddIndexedImageToPack( const byte *in, int width, int height )
+ 	image.rgba = Mem_Malloc( host.imagepool, image.size );
+ 	if( !expand_to_rgba ) memcpy( image.rgba, in, image.size );
+ 	else if( !Image_Copy8bitRGBA( in, image.rgba, mipsize ))
++	{
++		static int huddbg_cnt3;
++		if( huddbg_cnt3++ < 10 ) Con_Printf( "HUDDBG AddIndexed Copy8bitRGBA failed %dx%i pal=%p hint=%i\n", width, height, (void*)image.d_currentpal, image.hint );
+ 		return false; // probably pallette not installed
++	}
+ 
+ 	return true;
+ }
 diff --git a/engine/common/imagelib/img_wad.c b/engine/common/imagelib/img_wad.c
-index 1451375..949ad08 100644
+index 1451375..c6a50fe 100644
 --- a/engine/common/imagelib/img_wad.c
 +++ b/engine/common/imagelib/img_wad.c
 @@ -213,8 +213,10 @@ qboolean Image_LoadSPR( const char *name, const byte *buffer, fs_offset_t filesi
@@ -123,6 +139,30 @@ index 1451375..949ad08 100644
  	}
  	else if( image.hint == IL_HINT_Q1 )
  	{
+@@ -231,13 +233,22 @@ qboolean Image_LoadSPR( const char *name, const byte *buffer, fs_offset_t filesi
+ 	image.height = pin.height;
+ 
+ 	if( filesize < image.width * image.height )
++	{
++		static int huddbg_cnt;
++		if( huddbg_cnt++ < 10 ) Con_Printf( "HUDDBG LoadSPR size fail: %s filesize=%i %dx%i hint=%i\n", name, (int)filesize, image.width, image.height, image.hint );
+ 		return false;
++	}
+ 
+ 	if( filesize == ( image.width * image.height * 4 ))
+ 		truecolor = true;
+ 
+ 	// sorry, can't validate palette rendermode
+-	if( !Image_LumpValidSize( name )) return false;
++	if( !Image_LumpValidSize( name ))
++	{
++		static int huddbg_cnt2;
++		if( huddbg_cnt2++ < 10 ) Con_Printf( "HUDDBG LoadSPR lumpsize fail: %s %dx%i\n", name, image.width, image.height );
++		return false;
++	}
+ 	image.type = (truecolor) ? PF_RGBA_32 : PF_INDEXED_32;	// 32-bit palete
+ 	image.depth = 1;
+ 
 diff --git a/engine/platform/android/android.c b/engine/platform/android/android.c
 index f71013a..79f3cb1 100644
 --- a/engine/platform/android/android.c
@@ -430,6 +470,29 @@ index b2ab0e9..6714d31 100644
  	if( data != pixels )
  		free( data );
  }
+diff --git a/ref/gl/gl_image.c b/ref/gl/gl_image.c
+index 17a7f54..5046edb 100644
+--- a/ref/gl/gl_image.c
++++ b/ref/gl/gl_image.c
+@@ -1572,7 +1572,17 @@ int GL_LoadTexture( const char *name, const byte *buf, size_t size, int flags )
+ 	gEngfuncs.Image_SetForceFlags( picFlags );
+ 
+ 	pic = gEngfuncs.FS_LoadImage( name, buf, size );
+-	if( !pic ) return 0; // couldn't loading image
++	if( !pic )
++	{
++		// BB: diagnostic for missing HUD sprites / viewmodel skins
++		static int huddbg_fail;
++		if( Q_stristr( name, ".spr" ) && huddbg_fail < 40 )
++		{
++			huddbg_fail++;
++			gEngfuncs.Con_Printf( "HUDDBG LoadTexture failed: %s size=%i\n", name, (int)size );
++		}
++		return 0; // couldn't loading image
++	}
+ 
+ 	// allocate the new one
+ 	tex = GL_AllocTexture( name, flags );
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
 index 2b01e53..33e97d0 100644
 --- a/ref/gl/gl_rmain.c
@@ -459,3 +522,20 @@ index 2b01e53..33e97d0 100644
  		vec3_t fwd = {RI.vforward[0], RI.vforward[1], 0.0f};
  		vec3_t right = {RI.vright[0], RI.vright[1], 0.0f};
  		VectorNormalize(fwd);
+diff --git a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
+index 04eef92..f0ac510 100644
+--- a/ref/gl/gl_sprite.c
++++ b/ref/gl/gl_sprite.c
+@@ -82,6 +82,12 @@ static const byte *R_SpriteLoadFrame( model_t *mod, const void *pin, mspritefram
+ 		}
+ 	}
+ 
++	if( !gl_texturenum )
++	{
++		static int huddbg_cnt4;
++		if( huddbg_cnt4++ < 20 ) gEngfuncs.Con_Printf( "HUDDBG SpriteLoadFrame texnum=0: %s %dx%i\n", texname, pinframe.width, pinframe.height );
++	}
++
+ 	// setup frame description
+ 	pspriteframe = Mem_Malloc( mod->mempool, sizeof( mspriteframe_t ));
+ 	pspriteframe->width = pinframe.width;
