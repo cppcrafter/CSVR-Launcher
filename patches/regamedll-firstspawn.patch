@@ -12,10 +12,27 @@ index 2c6d9fb..2e0a957 100644
  cvar_t fraglimit             = { "mp_fraglimit", "0", FCVAR_SERVER, 0.0f, nullptr };
  cvar_t round_restart_delay   = { "mp_round_restart_delay", "5", FCVAR_SERVER, 0.0f, nullptr };
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..5458e48 100644
+index 626b5b8..87e71aa 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
-@@ -3861,6 +3861,7 @@ LINK_HOOK_CLASS_CUSTOM_CHAIN(BOOL, CHalfLifeMultiplay, CSGameRules, FPlayerCanRe
+@@ -3753,6 +3753,16 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
+ 		}
+ 	}
+ 
++	{
++		static int bbcount = 0;
++		if (bbcount < 30 && pPlayer->m_iJoiningState != JOINED)
++		{
++			bbcount++;
++			FILE *bbf = fopen("/sdcard/xash/cstrike/bbdbg.txt", "a");
++			if (bbf) { fprintf(bbf, "BBDBG PlayerThink state=%d menu=%d auto_join=%.1f humans=%s bot=%d fake=%d\n", (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, auto_join_team.value, humans_join_team.string, (int)pPlayer->IsBot(), (int)(pPlayer->pev->flags & FL_FAKECLIENT)); fclose(bbf); }
++		}
++	}
++
+ 	if (pPlayer->m_iMenu != Menu_ChooseTeam && pPlayer->m_iJoiningState == SHOWTEAMSELECT)
+ 	{
+ 		int slot = MENU_SLOT_TEAM_UNDEFINED;
+@@ -3861,6 +3871,7 @@ LINK_HOOK_CLASS_CUSTOM_CHAIN(BOOL, CHalfLifeMultiplay, CSGameRules, FPlayerCanRe
  
  BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPlayer)
  {
@@ -23,7 +40,7 @@ index 626b5b8..5458e48 100644
  #ifdef REGAMEDLL_ADD
  	if (forcerespawn.value <= 0)
  #endif
-@@ -3887,18 +3888,16 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+@@ -3887,18 +3898,16 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
  				// TODO: to be correct, need use time the real one starts of round, m_fRoundStartTimeReal instead of it.
  				// m_fRoundStartTime able to extend the time to 60 seconds when there is a remaining time of round.
  #ifdef REGAMEDLL_FIXES
@@ -49,7 +66,7 @@ index 626b5b8..5458e48 100644
  					return FALSE;
  				}
  			}
-@@ -3906,8 +3905,10 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+@@ -3906,8 +3915,10 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
  	}
  
  	// Player cannot respawn while in the Choose Appearance menu
