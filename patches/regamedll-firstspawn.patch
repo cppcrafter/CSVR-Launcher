@@ -12,35 +12,10 @@ index 2c6d9fb..2e0a957 100644
  cvar_t fraglimit             = { "mp_fraglimit", "0", FCVAR_SERVER, 0.0f, nullptr };
  cvar_t round_restart_delay   = { "mp_round_restart_delay", "5", FCVAR_SERVER, 0.0f, nullptr };
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..0176aa2 100644
+index 626b5b8..2a0d1c8 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
-@@ -3753,6 +3753,24 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
- 		}
- 	}
- 
-+	{
-+		static int bbcount = 0;
-+		if (bbcount < 15 && !pPlayer->IsBot())
-+		{
-+			bbcount++;
-+			ClientPrint(pPlayer->pev, HUD_PRINTCONSOLE, UTIL_VarArgs("BBDBG PT t=%.1f state=%d menu=%d auto=%.1f hum=%s fake=%d spawns=%d\n", gpGlobals->time, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, auto_join_team.value, humans_join_team.string, (int)(pPlayer->pev->flags & FL_FAKECLIENT), pPlayer->m_iNumSpawns));
-+		}
-+	}
-+
-+	{
-+		static int bbcount = 0;
-+		if (bbcount < 15 && !pPlayer->IsBot())
-+		{
-+			bbcount++;
-+			ClientPrint(pPlayer->pev, HUD_PRINTCONSOLE, UTIL_VarArgs("BBDBG PT t=%.1f state=%d menu=%d auto=%.1f hum=%s fake=%d spawns=%d\n", gpGlobals->time, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, auto_join_team.value, humans_join_team.string, (int)(pPlayer->pev->flags & FL_FAKECLIENT), pPlayer->m_iNumSpawns));
-+		}
-+	}
-+
- 	if (pPlayer->m_iMenu != Menu_ChooseTeam && pPlayer->m_iJoiningState == SHOWTEAMSELECT)
- 	{
- 		int slot = MENU_SLOT_TEAM_UNDEFINED;
-@@ -3785,17 +3803,15 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
+@@ -3785,14 +3785,10 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
  		pPlayer->m_iMenu = Menu_ChooseTeam;
  		pPlayer->m_iJoiningState = PICKINGTEAM;
  
@@ -55,22 +30,9 @@ index 626b5b8..0176aa2 100644
 -			m_bSkipShowMenu = (auto_join_team.value != 0.0f) && !(pPlayer->pev->flags & FL_FAKECLIENT);
 +			m_bSkipShowMenu = (auto_join_team.value != 0.0f);
  
-+			ClientPrint(pPlayer->pev, HUD_PRINTCONSOLE, UTIL_VarArgs("BBDBG AUTOTEAM slot=%d state=%d menu=%d\n", slot, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu));
  			if (HandleMenu_ChooseTeam(pPlayer, slot))
  			{
-+				ClientPrint(pPlayer->pev, HUD_PRINTCONSOLE, UTIL_VarArgs("BBDBG AUTOTEAM ok team=%d state=%d menu=%d\n", pPlayer->m_iTeam, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu));
- 				if (slot != MENU_SLOT_TEAM_SPECT && (IsCareer() || m_bSkipShowMenu))
- 				{
- 					// slot 6 - chooses randomize the appearance to model player
-@@ -3861,6 +3877,7 @@ LINK_HOOK_CLASS_CUSTOM_CHAIN(BOOL, CHalfLifeMultiplay, CSGameRules, FPlayerCanRe
- 
- BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPlayer)
- {
-+	ClientPrint(pPlayer->pev, HUD_PRINTCONSOLE, UTIL_VarArgs("BBDBG FPCR spawns=%d menu=%d team=%d forcerespawn=%.1f\n", pPlayer->m_iNumSpawns, (int)pPlayer->m_iMenu, pPlayer->m_iTeam, forcerespawn.value));
- #ifdef REGAMEDLL_ADD
- 	if (forcerespawn.value <= 0)
- #endif
-@@ -3887,9 +3904,9 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+@@ -3887,9 +3883,9 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
  				// TODO: to be correct, need use time the real one starts of round, m_fRoundStartTimeReal instead of it.
  				// m_fRoundStartTime able to extend the time to 60 seconds when there is a remaining time of round.
  #ifdef REGAMEDLL_FIXES
@@ -83,7 +45,7 @@ index 626b5b8..0176aa2 100644
  				{
  					// If this player just connected and fadetoblack is on, then maybe
 diff --git a/regamedll/dlls/player.cpp b/regamedll/dlls/player.cpp
-index 85a3d29..f17c280 100644
+index 85a3d29..a14f3ac 100644
 --- a/regamedll/dlls/player.cpp
 +++ b/regamedll/dlls/player.cpp
 @@ -5692,7 +5692,7 @@ void EXT_FUNC CBasePlayer::__API_HOOK(Spawn)()
@@ -95,22 +57,20 @@ index 85a3d29..f17c280 100644
  		return;
  	}
  #endif
-@@ -10658,8 +10658,10 @@ bool EXT_FUNC CBasePlayer::__API_HOOK(GetIntoGame)()
+@@ -10634,6 +10634,7 @@ LINK_HOOK_CLASS_CHAIN2(bool, CBasePlayer, GetIntoGame)
+ 
+ bool EXT_FUNC CBasePlayer::__API_HOOK(GetIntoGame)()
+ {
++	const BOOL bFirstJoin = m_bJustConnected;
+ 	m_bNotKilled = false;
+ 	m_iIgnoreGlobalChat = IGNOREMSG_NONE;
+ 
+@@ -10658,7 +10659,7 @@ bool EXT_FUNC CBasePlayer::__API_HOOK(GetIntoGame)()
  		AddAccount(startmoney.value, RT_INTO_GAME);
  	}
  
-+	ClientPrint(pev, HUD_PRINTCONSOLE, UTIL_VarArgs("BBDBG GIT spawns=%d menu=%d team=%d\n", m_iNumSpawns, (int)m_iMenu, m_iTeam));
- 	if (g_pGameRules->FPlayerCanRespawn(this))
+-	if (g_pGameRules->FPlayerCanRespawn(this))
++	if (bFirstJoin || g_pGameRules->FPlayerCanRespawn(this))
  	{
-+		ClientPrint(pev, HUD_PRINTCONSOLE, "BBDBG GIT Spawn\n");
  		Spawn();
  		CSGameRules()->CheckWinConditions();
- 
-@@ -10678,6 +10680,7 @@ bool EXT_FUNC CBasePlayer::__API_HOOK(GetIntoGame)()
- 	}
- 	else
- 	{
-+		ClientPrint(pev, HUD_PRINTCONSOLE, "BBDBG GIT Observer\n");
- 		pev->deadflag = DEAD_RESPAWNABLE;
- 
- 		MAKE_STRING_CLASS("player", pev);
