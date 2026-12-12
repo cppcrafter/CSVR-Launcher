@@ -227,11 +227,8 @@ int DLLEXPORT HUD_Redraw( float time, int intermission )
 		static float huddbg_next;
 		if( time > huddbg_next )
 		{
-			SCREENINFO si;
-			si.iSize = sizeof( si );
-			gEngfuncs.pfnGetScreenInfo( &si );
 			huddbg_next = time + 3.0f;
-			gEngfuncs.pfnCon_Printf( "HUDDBG Redraw t=%.1f inter=%i hide=%i health=%i scr=%ix%i flags=%i weap=%i\n", time, intermission, gHUD.m_iHideHUDDisplay, gHUD.m_Health.m_iHealth, si.iWidth, si.iHeight, si.iFlags, gHUD.m_Ammo.m_iAmmoType );
+			gEngfuncs.pfnCon_Printf( "HUDDBG Redraw t=%.1f inter=%i hide=%i health=%i scr=%ix%i flags=%i\n", time, intermission, gHUD.m_iHideHUDDisplay, gHUD.m_Health.m_iHealth, gHUD.m_scrinfo.iWidth, gHUD.m_scrinfo.iHeight, gHUD.m_scrinfo.iFlags );
 		}
 	}
 	gHUD.Redraw( time, intermission );
