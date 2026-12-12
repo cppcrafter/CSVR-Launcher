@@ -15,7 +15,7 @@ fi
 # Read the map list line by line and download graphs for them
 while IFS= read -r graph_name; do
     file_url="${DATABASE_URL}${graph_name}.graph"
-    wget "$file_url" -P "3rdparty/cs16client-extras/addons/yapb/data/graph"
+    wget -T 15 -t 2 "$file_url" -P "3rdparty/cs16client-extras/addons/yapb/data/graph"
 done < "$LIST_FILE"
 
 echo "YaPB Graphs have been downloaded for the maps specified in the list."

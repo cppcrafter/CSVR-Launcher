@@ -23,6 +23,7 @@ jobs:
 
       - name: Fetch YaPB Graphs from DB (optional)
         continue-on-error: true
+        timeout-minutes: 3
         run: scripts/yapb_graph_dl.sh
 
       - name: Setup Java 17
