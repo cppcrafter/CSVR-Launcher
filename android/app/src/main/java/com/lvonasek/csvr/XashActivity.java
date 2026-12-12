@@ -141,6 +141,38 @@ public class XashActivity extends SDLActivity {
         copyAssetsRecursive("touch", new File(root, mGame + "/touch"));
         copyAssetsRecursive("gfx", new File(root, mGame + "/gfx"));
         copyAssetsRecursive("userconfig.d", new File(root, mGame + "/userconfig.d"));
+        // The engine only executes command-line +commands (e.g. +map
+        // from the launcher, +ui_menu_style) when the game .rc script
+        // runs "stuffcmds". A plain Steam/manual cstrike copy often
+        // has no cstrike.rc, which silently dropped +map. Create it.
+        try {
+            File rc = new File(root, mGame + "/" + mGame + ".rc");
+            if (!rc.exists()) {
+                FileOutputStream fos = new FileOutputStream(rc);
+                fos.write("stuffcmds\n".getBytes());
+                fos.close();
+                Log.d(TAG, "Created " + rc.getPath());
+            }
+            // Classic menu (with New Game / singleplayer) instead of
+            // the CS-style menu that hides it. userconfig.d is exec'd
+            // on every startup, after config.cfg archive restore.
+            File uc = new File(root, mGame + "/userconfig.d/userconfig.cfg");
+            boolean hasStyle = false;
+            if (uc.exists()) {
+                Scanner sc = new Scanner(new FileInputStream(uc));
+                while (sc.hasNextLine()) {
+                    if (sc.nextLine().contains("ui_menu_style")) { hasStyle = true; break; }
+                }
+                sc.close();
+            }
+            if (!hasStyle) {
+                FileOutputStream fos = new FileOutputStream(uc, true);
+                fos.write("ui_menu_style 0\n".getBytes());
+                fos.close();
+            }
+        } catch (Exception e) {
+            Log.d(TAG, "Failed to patch game config: " + e.getMessage());
+        }
         nativeSetenv("xr_manufacturer", Build.MANUFACTURER.toUpperCase());
         // Haptics are VR-only accessories; never fail startup on phones.
         try {

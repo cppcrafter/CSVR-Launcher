@@ -273,7 +273,7 @@ index 44e8e88..c359a42 100644
  	IN_VRInputFrame(engine);
  
 diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
-index b2ab0e9..d9e2985 100644
+index b2ab0e9..6714d31 100644
 --- a/ref/gl/gl2_shim/gl2_shim.c
 +++ b/ref/gl/gl2_shim/gl2_shim.c
 @@ -1000,6 +1000,30 @@ static void (APIENTRY *rpglTexImage2D)( GLenum target, GLint level, GLint intern
@@ -307,9 +307,58 @@ index b2ab0e9..d9e2985 100644
  	if( pixels && format == GL_RGBA && (
  		internalformat == GL_RGB ||
  		internalformat == GL_RGB8 ||
-@@ -1023,6 +1047,39 @@ static void APIENTRY GL2_TexImage2D( GLenum target, GLint level, GLint internalf
+@@ -1022,7 +1046,88 @@ static void APIENTRY GL2_TexImage2D( GLenum target, GLint level, GLint internalf
+ 	}
  	if( internalformat == GL_LUMINANCE8_ALPHA8 || internalformat == GL_RGB || internalformat == GL_RGB8 || internalformat == GL_RGB5 )
  		internalformat = GL_RGBA;
++	/* GLES3 has no GL_BGR/GL_BGRA data formats (some Adreno builds
++	 * expose EXT_texture_format_BGRA8888, BGR still missing): swizzle
++	 * channels into a temporary RGB/RGBA buffer. */
++	if( pixels && ( format == GL_BGR || format == GL_BGRA ))
++	{
++		int bpp = ( format == GL_BGRA ) ? 4 : 3;
++		size_t sz = (size_t)width * height * bpp;
++		unsigned char *in = (unsigned char *)pixels, *out = (unsigned char *)malloc( sz );
++		size_t i;
++		for( i = 0; i + bpp <= sz; i += bpp )
++		{
++			out[i + 0] = in[i + 2];
++			out[i + 1] = in[i + 1];
++			out[i + 2] = in[i + 0];
++			if( bpp == 4 ) out[i + 3] = in[i + 3];
++		}
++		format = ( bpp == 4 ) ? GL_RGBA : GL_RGB;
++		data = out;
++	}
++	/* Generated textures (fonts, sprites) can arrive with an
++	 * internalformat whose channel count does not match the data
++	 * format (e.g. RED internal with RGBA data). GLES3 rejects that
++	 * with GL_INVALID_OPERATION: normalize the internalformat to
++	 * the sized equivalent of the data format. */
++	{
++		int fmtCh = 0, intCh = 0;
++		switch( format ) {
++		case GL_RED: case GL_LUMINANCE: fmtCh = 1; break;
++		case GL_RG: case GL_LUMINANCE_ALPHA: fmtCh = 2; break;
++		case GL_RGB: case GL_BGR: fmtCh = 3; break;
++		case GL_RGBA: case GL_BGRA: fmtCh = 4; break;
++		}
++		switch( internalformat ) {
++		case GL_RED: case 0x8229: case GL_LUMINANCE: case GL_LUMINANCE4: case GL_LUMINANCE8: case GL_LUMINANCE12: case GL_LUMINANCE16: intCh = 1; break;
++		case GL_RG: case GL_RG8: case GL_LUMINANCE_ALPHA: case GL_LUMINANCE8_ALPHA8: intCh = 2; break;
++		case GL_RGB: case GL_RGB8: case GL_RGB5: case GL_BGR: intCh = 3; break;
++		case GL_RGBA: case GL_RGBA8: case GL_RGBA4: case GL_BGRA: intCh = 4; break;
++		}
++		if( fmtCh && intCh && fmtCh != intCh )
++		{
++			switch( fmtCh ) {
++			case 1: internalformat = 0x8229; break; // GL_R8
++			case 2: internalformat = GL_RG8; break;
++			case 3: internalformat = GL_RGB8; break;
++			default: internalformat = GL_RGBA8; break;
++			}
++		}
++	}
  	rpglTexImage2D( target, level, internalformat, width, height, border, format, type, data );
 +	/* Some GLES3 drivers (Adreno) reject unsized internalformats
 +	 * with GL_INVALID_OPERATION; retry once with the sized
