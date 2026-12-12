@@ -273,7 +273,7 @@ index 44e8e88..c359a42 100644
  	IN_VRInputFrame(engine);
  
 diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
-index b2ab0e9..09aca63 100644
+index b2ab0e9..d9e2985 100644
 --- a/ref/gl/gl2_shim/gl2_shim.c
 +++ b/ref/gl/gl2_shim/gl2_shim.c
 @@ -1000,6 +1000,30 @@ static void (APIENTRY *rpglTexImage2D)( GLenum target, GLint level, GLint intern
@@ -307,6 +307,46 @@ index b2ab0e9..09aca63 100644
  	if( pixels && format == GL_RGBA && (
  		internalformat == GL_RGB ||
  		internalformat == GL_RGB8 ||
+@@ -1023,6 +1047,39 @@ static void APIENTRY GL2_TexImage2D( GLenum target, GLint level, GLint internalf
+ 	if( internalformat == GL_LUMINANCE8_ALPHA8 || internalformat == GL_RGB || internalformat == GL_RGB8 || internalformat == GL_RGB5 )
+ 		internalformat = GL_RGBA;
+ 	rpglTexImage2D( target, level, internalformat, width, height, border, format, type, data );
++	/* Some GLES3 drivers (Adreno) reject unsized internalformats
++	 * with GL_INVALID_OPERATION; retry once with the sized
++	 * equivalent. Also log the failing parameter combination. */
++	{
++		static GLenum (APIENTRY *rpglGetError)( void );
++		if( !rpglGetError )
++			rpglGetError = (GLenum (APIENTRY *)( void ))gEngfuncs.GL_GetProcAddress( "glGetError" );
++		if( rpglGetError )
++		{
++			GLenum err = rpglGetError();
++			if( err != GL_NO_ERROR )
++			{
++				static int dbgLeft = 40;
++				GLint sizedInternal = internalformat;
++				GLenum err2 = GL_NO_ERROR;
++				switch( internalformat )
++				{
++				case GL_RGBA: sizedInternal = 0x8058; break; // GL_RGBA8
++				case GL_RGB: sizedInternal = 0x8051; break; // GL_RGB8
++				case GL_RED: sizedInternal = 0x8229; break; // GL_R8
++				case GL_RG: sizedInternal = 0x822B; break; // GL_RG8
++				default: break;
++				}
++				if( sizedInternal != internalformat )
++				{
++					rpglTexImage2D( target, level, sizedInternal, width, height, border, format, type, data );
++					err2 = rpglGetError();
++				}
++				if( dbgLeft-- > 0 )
++					gEngfuncs.Con_Printf( "SHIMDBG TexImage2D err=0x%x retryErr=0x%x target=0x%x level=%d internal=0x%x format=0x%x type=0x%x %dx%d border=%d\n", err, err2, target, level, internalformat, format, type, width, height, border );
++			}
++		}
++	}
+ 	if( data != pixels )
+ 		free( data );
+ }
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
 index 2b01e53..33e97d0 100644
 --- a/ref/gl/gl_rmain.c
