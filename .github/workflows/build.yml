@@ -32,14 +32,18 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
+      # NOTE: android-actions/setup-android@v3 is broken on current runner
+      # images (it installs the long-removed 'tools' package). The ubuntu
+      # image already ships the SDK at $ANDROID_HOME, so just add the
+      # components this build needs with sdkmanager directly.
       - name: Install SDK components (platform 35, NDK 27, CMake 3.22)
         run: |
-          yes | sdkmanager --licenses > /dev/null
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses > /dev/null
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
                      "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
 
       - name: Build debug APK (signed with debug key, installable)
         run: ./gradlew assembleDebug --stacktrace
