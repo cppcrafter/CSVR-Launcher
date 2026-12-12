@@ -15,11 +15,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
-      - name: Checkout sources (with submodules)
+      - name: Checkout sources
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: recursive
+          submodules: true
+
+      # Nested xash submodules (opusfile/libogg/vorbis) live on
+      # gitlab.xiph.org, which frequently returns 502. Pull them from the
+      # xiph GitHub mirror instead, with retries as a safety net.
+      - name: Checkout submodules (recursive, via GitHub mirrors)
+        run: |
+          git config --global url."https://github.com/xiph/opusfile.git".insteadOf "https://gitlab.xiph.org/xiph/opusfile.git"
+          git config --global url."https://github.com/xiph/ogg.git".insteadOf        "https://gitlab.xiph.org/xiph/ogg.git"
+          git config --global url."https://github.com/xiph/vorbis.git".insteadOf     "https://gitlab.xiph.org/xiph/vorbis.git"
+          for attempt in 1 2 3 4 5; do
+            git submodule update --init --recursive && break
+            echo "submodule checkout failed (attempt $attempt), retrying..."
+            sleep 10
+          done
+          git submodule update --init --recursive
 
       # VR fallback on devices without OpenXR (phones) + IPD override from
       # the launcher. The engine lives in a submodule, so the fix is kept
