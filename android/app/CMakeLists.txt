@@ -8,7 +8,15 @@ project(XASH_ANDROID)
 include(AndroidNdkModules)
 android_ndk_import_module_cpufeatures()
 
-find_package(PythonInterp 2.7 REQUIRED)
+# waf in xash3d-fwgs runs under Python 3; Python 2 is gone from modern CI
+# images (ubuntu-24.04). Prefer Python 3, fall back to 2.7 if that is all
+# the host provides.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+	set(PYTHON_EXECUTABLE "${Python3_EXECUTABLE}")
+else()
+	find_package(PythonInterp 2.7 REQUIRED)
+endif()
 
 get_filename_component(C_COMPILER_ID ${CMAKE_C_COMPILER} NAME_WE)
 get_filename_component(CXX_COMPILER_ID ${CMAKE_CXX_COMPILER} NAME_WE)

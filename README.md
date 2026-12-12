@@ -17,6 +17,11 @@ To run CS16Client you need the latest developer build of Xash3D FWGS, which you 
 You have to own the [game on Steam](https://store.steampowered.com/app/10/CounterStrike//) and copy `valve` and `cstrike` folders into your Xash3D FWGS directory.
 After that, just install the APK and run.
 
+On modern Android (11+) the app now opens a launcher first: pick the folder
+containing `cstrike` and `valve`, grant "All files" access, optionally set DPI
+(= in-game sensitivity), map and FPS limit, then press Launch. See
+[ANDROID_LAUNCHER.md](ANDROID_LAUNCHER.md).
+
 ## Configuration (CVars)
 | CVar                     | Default       | Min | Max | Description                                                                                 |
 |--------------------------|---------------|-----|-----|---------------------------------------------------------------------------------------------|

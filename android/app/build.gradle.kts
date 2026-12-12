@@ -10,9 +10,13 @@ android {
     defaultConfig {
         applicationId = "com.lvonasek"
         applicationIdSuffix = "csvr"
+        // Modern Android (14/15/16): targetSdk 35 opts into current
+        // behaviour (scoped storage, edge-to-edge, 16 KB page size rules
+        // for native libs built with NDK 27). minSdk 26 still covers
+        // Android 8+ phones and Quest headsets.
         minSdk = 26
-        targetSdk = 26
-        compileSdk = 34
+        targetSdk = 35
+        compileSdk = 35
 
         externalNativeBuild {
             cmake {

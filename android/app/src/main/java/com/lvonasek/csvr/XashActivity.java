@@ -29,6 +29,10 @@ public class XashActivity extends SDLActivity {
     private boolean mUseVolumeKeys;
     private String mPackageName;
     private String mGame = "cstrike";
+    /** Game base dir (folder containing cstrike/ and valve/).
+     *  Set from the "basedir" intent extra by LauncherActivity or
+     *  "XASH3D_BASEDIR" env; falls back to the legacy /sdcard/xash. */
+    private String mRoot = "/sdcard/xash";
     private static final String TAG = "CSVR";
 
     private static final int PERMISSION_CODE = 16;
@@ -44,40 +48,61 @@ public class XashActivity extends SDLActivity {
             getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
 
-        String[] permissions = {
-                Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.RECORD_AUDIO,
-        };
-        for (String permission : permissions) {
-            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(permissions, PERMISSION_CODE);
-                return;
-            }
+        // RECORD_AUDIO is only for voice chat: ask for it, but never block
+        // startup on it. Storage permissions are NOT requested here any more:
+        // on Android 11+ (targetSdk 30+) READ/WRITE_EXTERNAL_STORAGE are
+        // no-ops, the game folder is accessed via All Files Access granted
+        // from the launcher (MANAGE_EXTERNAL_STORAGE). Requesting the legacy
+        // permissions on Android 13+ always returns "denied" and used to
+        // terminate the app through onRequestPermissionsResult().
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PERMISSION_CODE);
         }
 
+        // Game folder: launcher extra beats the legacy default.
+        String basedir = getIntent().getStringExtra("basedir");
+        if (basedir != null && !basedir.trim().isEmpty()) {
+            mRoot = basedir.trim();
+            while (mRoot.length() > 1 && mRoot.endsWith("/")) {
+                mRoot = mRoot.substring(0, mRoot.length() - 1);
+            }
+            if (mRoot.endsWith("/cstrike") || mRoot.endsWith("/valve")) {
+                mRoot = mRoot.substring(0, mRoot.lastIndexOf('/'));
+            }
+        }
+        String gameExtra = getIntent().getStringExtra("gamedir");
+        if (gameExtra != null && !gameExtra.trim().isEmpty()) mGame = gameExtra.trim();
+        Log.d(TAG, "Game root: " + mRoot + ", game: " + mGame);
+
         // Prepare root directory
-        File root = new File("/sdcard/xash");
-        root.mkdir();
+        File root = new File(mRoot);
+        root.mkdirs();
         try {
             new File(root, ".nomedia").createNewFile();
         } catch (Exception e) {
             e.printStackTrace();
         }
 
-        // Detect which game should be started
+        // Detect which game should be started. An explicit gamedir extra
+        // from the launcher wins over the legacy csvr.txt file.
         try {
             File config = new File(root, "csvr.txt");
-            if (!config.exists()) {
+            if (getIntent().getStringExtra("gamedir") != null) {
                 FileOutputStream fos = new FileOutputStream(config);
                 fos.write(mGame.getBytes());
                 fos.close();
+            } else if (!config.exists()) {
+                FileOutputStream fos = new FileOutputStream(config);
+                fos.write(mGame.getBytes());
+                fos.close();
+            } else {
+                FileInputStream fis = new FileInputStream(config);
+                Scanner sc = new Scanner(fis);
+                mGame = sc.nextLine();
+                sc.close();
+                fis.close();
             }
-            FileInputStream fis = new FileInputStream(config);
-            Scanner sc = new Scanner(fis);
-            mGame = sc.nextLine();
-            sc.close();
-            fis.close();
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -108,13 +133,21 @@ public class XashActivity extends SDLActivity {
         }
         copyAssets("sprites", new File(root, mGame + "/sprites"));
         nativeSetenv("xr_manufacturer", Build.MANUFACTURER.toUpperCase());
-        HapticsAPI.onCreate(this);
+        // Haptics are VR-only accessories; never fail startup on phones.
+        try {
+            HapticsAPI.onCreate(this);
+        } catch (Exception e) {
+            Log.w(TAG, "Haptics unavailable, continuing", e);
+        }
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        // Voice chat is optional: continue in any case, never exit here.
         if (requestCode == PERMISSION_CODE) {
-            System.exit(0);
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            Log.d(TAG, "RECORD_AUDIO " + (granted ? "granted" : "denied (voice chat off)"));
         }
     }
 
@@ -201,6 +234,13 @@ public class XashActivity extends SDLActivity {
         if (gamedir == null) gamedir = mGame;
         nativeSetenv("XASH3D_GAME", gamedir);
 
+        // Base directory chosen in the launcher: honoured by the engine in
+        // FS_DetermineRootDirectory() (engine/common/filesystem_engine.c),
+        // which otherwise hardcodes /sdcard/xash on Android.
+        String basedir = getIntent().getStringExtra("basedir");
+        if (basedir == null || basedir.trim().isEmpty()) basedir = mRoot;
+        nativeSetenv("XASH3D_BASEDIR", basedir);
+
         String gamelibdir = getIntent().getStringExtra("gamelibdir");
         if (gamelibdir != null) nativeSetenv("XASH3D_GAMELIBDIR", gamelibdir);
 
@@ -237,6 +277,8 @@ public class XashActivity extends SDLActivity {
     private boolean copyAsset(String from, File to, boolean overwrite) {
         if (overwrite || !to.exists()) {
             try {
+                File parent = to.getParentFile();
+                if (parent != null) parent.mkdirs();
                 InputStream in = getAssets(false).open(from);
                 FileOutputStream out = new FileOutputStream(to);
                 byte[] buf = new byte[1024];
