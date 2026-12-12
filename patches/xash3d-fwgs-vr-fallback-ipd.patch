@@ -273,13 +273,19 @@ index 44e8e88..c359a42 100644
  	IN_VRInputFrame(engine);
  
 diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
-index b2ab0e9..fba4e73 100644
+index b2ab0e9..09aca63 100644
 --- a/ref/gl/gl2_shim/gl2_shim.c
 +++ b/ref/gl/gl2_shim/gl2_shim.c
-@@ -1000,6 +1000,24 @@ static void (APIENTRY *rpglTexImage2D)( GLenum target, GLint level, GLint intern
+@@ -1000,6 +1000,30 @@ static void (APIENTRY *rpglTexImage2D)( GLenum target, GLint level, GLint intern
  static void APIENTRY GL2_TexImage2D( GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const GLvoid *pixels )
  {
  	void *data = (void *)pixels;
++#if !defined( GL_RED )
++#define GL_RED 0x1903
++#endif
++#if !defined( GL_INTENSITY_ALPHA )
++#define GL_INTENSITY_ALPHA 0x190B
++#endif
 +	/* GLES3 core dropped legacy luminance/intensity texel formats:
 +	 * uploading with format=GL_LUMINANCE (or GL_LUMINANCE_ALPHA /
 +	 * GL_INTENSITY*) fails with GL_INVALID_ENUM, leaving the texture
@@ -296,7 +302,7 @@ index b2ab0e9..fba4e73 100644
 +	    internalformat == GL_INTENSITY12 || internalformat == GL_INTENSITY16 )
 +		internalformat = GL_RED;
 +	else if( internalformat == GL_LUMINANCE8_ALPHA8 || internalformat == GL_LUMINANCE_ALPHA ||
-+	         internalformat == GL_INTENSITY_ALPHA || internalformat == GL_INTENSITY8_ALPHA8 )
++	         internalformat == GL_INTENSITY_ALPHA )
 +		internalformat = GL_RG8;
  	if( pixels && format == GL_RGBA && (
  		internalformat == GL_RGB ||
