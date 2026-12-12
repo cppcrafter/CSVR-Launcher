@@ -138,7 +138,7 @@ index 69ebd5d..e20e7eb 100644
  void VR_EnterVR( engine_t* engine );
  void VR_LeaveVR( engine_t* engine );
 diff --git a/engine/vr/VrRenderer.c b/engine/vr/VrRenderer.c
-index 44e8e88..0266ed4 100644
+index 44e8e88..c359a42 100644
 --- a/engine/vr/VrRenderer.c
 +++ b/engine/vr/VrRenderer.c
 @@ -4,6 +4,8 @@
@@ -150,7 +150,21 @@ index 44e8e88..0266ed4 100644
  #include <string.h>
  
  XrFovf fov;
-@@ -281,6 +283,54 @@ bool VR_InitFrame( engine_t* engine ) {
+@@ -31,6 +33,13 @@ void VR_UpdateStageBounds(ovrApp* pappState) {
+ }
+ 
+ void VR_GetResolution(engine_t* engine, int *pWidth, int *pHeight) {
++	/* CSVR patch: without an XR instance/system this used to return
++	 * 0x0, and R_SaveVideoMode() then overwrote the real SDL window
++	 * size with 0x0 -> viewport 0x0 -> permanent black screen in the
++	 * flat fallback. Keep the caller's values when VR is unavailable. */
++	if (!VR_IsAvailable()) {
++		return;
++	}
+ 	static int width = 0;
+ 	static int height = 0;
+ 
+@@ -281,6 +290,54 @@ bool VR_InitFrame( engine_t* engine ) {
  			&projectionCountOutput,
  			projections));
  
