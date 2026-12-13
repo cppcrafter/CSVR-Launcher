@@ -1,8 +1,24 @@
 diff --git a/regamedll/dlls/client.cpp b/regamedll/dlls/client.cpp
-index b802a2e..6c8a7a1 100644
+index b802a2e..e38343e 100644
 --- a/regamedll/dlls/client.cpp
 +++ b/regamedll/dlls/client.cpp
-@@ -733,6 +733,9 @@ void EXT_FUNC ClientPutInServer(edict_t *pEntity)
+@@ -310,6 +310,7 @@ void BlinkAccount(CBasePlayer *pPlayer, int numBlinks)
+ 
+ BOOL EXT_FUNC ClientConnect(edict_t *pEntity, const char *pszName, const char *pszAddress, char *szRejectReason)
+ {
++	{ FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG5 ClientConnect name=%s\n", pszName ? pszName : "(null)"); fclose(bbf); } }
+ 	return g_pGameRules->ClientConnected(pEntity, pszName, pszAddress, szRejectReason);
+ }
+ 
+@@ -615,6 +616,7 @@ void CheckStartMoney()
+ 
+ void EXT_FUNC ClientPutInServer(edict_t *pEntity)
+ {
++{ FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG5 PutInServerEntry flags=%d alive=%d\n", (int)pEntity->v.flags, (pEntity->pvPrivateData != NULL) ? 1 : 0); fclose(bbf); } }
+ 	entvars_t *pev = &pEntity->v;
+ 	CBasePlayer *pPlayer = GetClassPtr<CCSPlayer>((CBasePlayer *)pev);
+ 
+@@ -733,6 +735,9 @@ void EXT_FUNC ClientPutInServer(edict_t *pEntity)
  
  	pPlayer->m_iJoiningState = SHOWLTEXT;
  
@@ -34,10 +50,18 @@ index 2c6d9fb..76d7273 100644
  	g_pskill          = CVAR_GET_POINTER("skill");
  	g_psv_gravity     = CVAR_GET_POINTER("sv_gravity");
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..a5a2498 100644
+index 626b5b8..ce4b075 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
-@@ -3782,19 +3782,19 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
+@@ -3721,6 +3721,7 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanTakeDamage)(CBasePlayer *
+ 
+ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
+ {
++	{ static int bbc5 = 0; if ((bbc5++ % 600) == 0 && !pPlayer->IsBot()) { FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG5 PlayerThink state=%d menu=%d fake=%d team=%d\n", (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0, (int)pPlayer->m_iTeam); fclose(bbf); } } }
+ 	if (m_bGameOver)
+ 	{
+ 		// check for button presses
+@@ -3782,19 +3783,19 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
  				ShowVGUIMenu(pPlayer, VGUI_Menu_Team, (MENU_KEY_1 | MENU_KEY_2 | MENU_KEY_5 | MENU_KEY_6), "#Team_Select_Spect");
  		}
  
@@ -64,7 +88,7 @@ index 626b5b8..a5a2498 100644
  			{
  				if (slot != MENU_SLOT_TEAM_SPECT && (IsCareer() || m_bSkipShowMenu))
  				{
-@@ -3887,9 +3887,9 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+@@ -3887,9 +3888,9 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
  				// TODO: to be correct, need use time the real one starts of round, m_fRoundStartTimeReal instead of it.
  				// m_fRoundStartTime able to extend the time to 60 seconds when there is a remaining time of round.
  #ifdef REGAMEDLL_FIXES
