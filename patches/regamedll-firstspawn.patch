@@ -1,18 +1,19 @@
 diff --git a/regamedll/dlls/client.cpp b/regamedll/dlls/client.cpp
-index b802a2e..ee3f4bd 100644
+index b802a2e..a6171ce 100644
 --- a/regamedll/dlls/client.cpp
 +++ b/regamedll/dlls/client.cpp
-@@ -733,6 +733,8 @@ void EXT_FUNC ClientPutInServer(edict_t *pEntity)
+@@ -733,6 +733,9 @@ void EXT_FUNC ClientPutInServer(edict_t *pEntity)
  
  	pPlayer->m_iJoiningState = SHOWLTEXT;
  
-+	{ FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 PutInServer flags=%d fake=%d bot=%d auto=%f(%s) humans=%s state=%d menu=%d team=%d\n", (int)pPlayer->pev->flags, (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0, pPlayer->IsBot() ? 1 : 0, auto_join_team.value, auto_join_team.string ? auto_join_team.string : "(null)", humans_join_team.string ? humans_join_team.string : "(null)", (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
++	{ FILE *bbf = fopen("/sdcard/Android/data/com.lvonasek.csvr/files/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 PutInServer flags=%d fake=%d bot=%d auto=%f(%s) humans=%s state=%d menu=%d team=%d\n", (int)pPlayer->pev->flags, (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0, pPlayer->IsBot() ? 1 : 0, auto_join_team.value, auto_join_team.string ? auto_join_team.string : "(null)", humans_join_team.string ? humans_join_team.string : "(null)", (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
++	ALERT(at_console, "BBDBG2 PutInServer auto=%f(%s) humans=%s state=%d menu=%d team=%d fake=%d\n", auto_join_team.value, auto_join_team.string ? auto_join_team.string : "(null)", humans_join_team.string ? humans_join_team.string : "(null)", (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam, (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0);
 +
  	char sName[128];
  	Q_strlcpy(sName, STRING(pPlayer->pev->netname));
  
 diff --git a/regamedll/dlls/game.cpp b/regamedll/dlls/game.cpp
-index 2c6d9fb..2e0a957 100644
+index 2c6d9fb..76d7273 100644
 --- a/regamedll/dlls/game.cpp
 +++ b/regamedll/dlls/game.cpp
 @@ -116,7 +116,7 @@ cvar_t roundrespawn_time     = { "mp_roundrespawn_time", "20", 0, 20.0f, nullptr
@@ -24,15 +25,23 @@ index 2c6d9fb..2e0a957 100644
  cvar_t max_teamkills         = { "mp_max_teamkills", "3", 0, 3.0f, nullptr };
  cvar_t fraglimit             = { "mp_fraglimit", "0", FCVAR_SERVER, 0.0f, nullptr };
  cvar_t round_restart_delay   = { "mp_round_restart_delay", "5", FCVAR_SERVER, 0.0f, nullptr };
+@@ -257,6 +257,7 @@ void EXT_FUNC GameDLLInit()
+ {
+ 	// By default, direct dbg reporting...
+ 	SpewOutputFunc(GameDLL_SpewHandler);
++	{ const char *bbp[2] = { "/sdcard/xash/bbdbg.txt", "/sdcard/Android/data/com.lvonasek.csvr/files/bbdbg.txt" }; for (int bbi = 0; bbi < 2; bbi++) { FILE *bbf = fopen(bbp[bbi], "a"); if (bbf) { fprintf(bbf, "BBDBG3 GameDLLInit gamelib=%s\n", getenv("XASH3D_GAMELIBDIR") ? getenv("XASH3D_GAMELIBDIR") : "(null)"); FILE *bbm = fopen("/proc/self/maps", "r"); if (bbm) { char bbl[512]; while (fgets(bbl, sizeof(bbl), bbm)) { if (strstr(bbl, "libserver") || strstr(bbl, "cs_i386") || strstr(bbl, "libcs")) fputs(bbl, bbf); } fclose(bbm); } fclose(bbf); } } ALERT(at_console, "BBDBG3 GameDLLInit done\n"); }
+ 
+ 	g_pskill          = CVAR_GET_POINTER("skill");
+ 	g_psv_gravity     = CVAR_GET_POINTER("sv_gravity");
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..a5a2498 100644
+index 626b5b8..51cca65 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
 @@ -3782,19 +3782,19 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
  				ShowVGUIMenu(pPlayer, VGUI_Menu_Team, (MENU_KEY_1 | MENU_KEY_2 | MENU_KEY_5 | MENU_KEY_6), "#Team_Select_Spect");
  		}
  
-+		{ static int bbc = 0; if (bbc < 12 && !pPlayer->IsBot()) { bbc++; FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ThinkBlock slot=%d state=%d menu=%d auto=%f humans=%s fake=%d\n", slot, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, auto_join_team.value, humans_join_team.string ? humans_join_team.string : "(null)", (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0); fclose(bbf); } } }
++		{ static int bbc = 0; if (bbc < 12 && !pPlayer->IsBot()) { bbc++; FILE *bbf = fopen("/sdcard/Android/data/com.lvonasek.csvr/files/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ThinkBlock slot=%d state=%d menu=%d auto=%f humans=%s fake=%d\n", slot, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, auto_join_team.value, humans_join_team.string ? humans_join_team.string : "(null)", (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0); fclose(bbf); } } }
 +
  		pPlayer->m_iMenu = Menu_ChooseTeam;
  		pPlayer->m_iJoiningState = PICKINGTEAM;
@@ -50,7 +59,7 @@ index 626b5b8..a5a2498 100644
  
 -			if (HandleMenu_ChooseTeam(pPlayer, slot))
 +			BOOL bbres = HandleMenu_ChooseTeam(pPlayer, slot);
-+			{ FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ChooseTeam res=%d state=%d menu=%d team=%d\n", bbres ? 1 : 0, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
++			{ FILE *bbf = fopen("/sdcard/Android/data/com.lvonasek.csvr/files/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ChooseTeam res=%d state=%d menu=%d team=%d\n", bbres ? 1 : 0, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
 +			if (bbres)
  			{
  				if (slot != MENU_SLOT_TEAM_SPECT && (IsCareer() || m_bSkipShowMenu))
