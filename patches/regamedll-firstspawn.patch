@@ -1,3 +1,16 @@
+diff --git a/regamedll/dlls/client.cpp b/regamedll/dlls/client.cpp
+index b802a2e..ee3f4bd 100644
+--- a/regamedll/dlls/client.cpp
++++ b/regamedll/dlls/client.cpp
+@@ -733,6 +733,8 @@ void EXT_FUNC ClientPutInServer(edict_t *pEntity)
+ 
+ 	pPlayer->m_iJoiningState = SHOWLTEXT;
+ 
++	{ FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 PutInServer flags=%d fake=%d bot=%d auto=%f(%s) humans=%s state=%d menu=%d team=%d\n", (int)pPlayer->pev->flags, (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0, pPlayer->IsBot() ? 1 : 0, auto_join_team.value, auto_join_team.string ? auto_join_team.string : "(null)", humans_join_team.string ? humans_join_team.string : "(null)", (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
++
+ 	char sName[128];
+ 	Q_strlcpy(sName, STRING(pPlayer->pev->netname));
+ 
 diff --git a/regamedll/dlls/game.cpp b/regamedll/dlls/game.cpp
 index 2c6d9fb..2e0a957 100644
 --- a/regamedll/dlls/game.cpp
@@ -12,10 +25,15 @@ index 2c6d9fb..2e0a957 100644
  cvar_t fraglimit             = { "mp_fraglimit", "0", FCVAR_SERVER, 0.0f, nullptr };
  cvar_t round_restart_delay   = { "mp_round_restart_delay", "5", FCVAR_SERVER, 0.0f, nullptr };
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..2a0d1c8 100644
+index 626b5b8..a5a2498 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
-@@ -3785,14 +3785,10 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
+@@ -3782,19 +3782,19 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
+ 				ShowVGUIMenu(pPlayer, VGUI_Menu_Team, (MENU_KEY_1 | MENU_KEY_2 | MENU_KEY_5 | MENU_KEY_6), "#Team_Select_Spect");
+ 		}
+ 
++		{ static int bbc = 0; if (bbc < 12 && !pPlayer->IsBot()) { bbc++; FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ThinkBlock slot=%d state=%d menu=%d auto=%f humans=%s fake=%d\n", slot, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, auto_join_team.value, humans_join_team.string ? humans_join_team.string : "(null)", (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0); fclose(bbf); } } }
++
  		pPlayer->m_iMenu = Menu_ChooseTeam;
  		pPlayer->m_iJoiningState = PICKINGTEAM;
  
@@ -30,9 +48,14 @@ index 626b5b8..2a0d1c8 100644
 -			m_bSkipShowMenu = (auto_join_team.value != 0.0f) && !(pPlayer->pev->flags & FL_FAKECLIENT);
 +			m_bSkipShowMenu = (auto_join_team.value != 0.0f);
  
- 			if (HandleMenu_ChooseTeam(pPlayer, slot))
+-			if (HandleMenu_ChooseTeam(pPlayer, slot))
++			BOOL bbres = HandleMenu_ChooseTeam(pPlayer, slot);
++			{ FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ChooseTeam res=%d state=%d menu=%d team=%d\n", bbres ? 1 : 0, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
++			if (bbres)
  			{
-@@ -3887,9 +3883,9 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
+ 				if (slot != MENU_SLOT_TEAM_SPECT && (IsCareer() || m_bSkipShowMenu))
+ 				{
+@@ -3887,9 +3887,9 @@ BOOL EXT_FUNC CHalfLifeMultiplay::__API_HOOK(FPlayerCanRespawn)(CBasePlayer *pPl
  				// TODO: to be correct, need use time the real one starts of round, m_fRoundStartTimeReal instead of it.
  				// m_fRoundStartTime able to extend the time to 60 seconds when there is a remaining time of round.
  #ifdef REGAMEDLL_FIXES

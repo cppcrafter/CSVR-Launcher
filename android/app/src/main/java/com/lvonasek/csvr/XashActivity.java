@@ -153,8 +153,16 @@ public class XashActivity extends SDLActivity {
             if (!rc.exists()) {
                 FileOutputStream fos = new FileOutputStream(rc);
                 fos.write("stuffcmds\n".getBytes());
+                fos.write("developer 1\n".getBytes());
                 fos.close();
                 Log.d(TAG, "Created " + rc.getPath());
+            } else {
+                String rcText = new String(java.nio.file.Files.readAllBytes(rc.toPath()));
+                if (!rcText.contains("developer")) {
+                    FileOutputStream fos = new FileOutputStream(rc, true);
+                    fos.write("developer 1\n".getBytes());
+                    fos.close();
+                }
             }
             // Classic menu (with New Game / singleplayer) instead of
             // the CS-style menu that hides it. userconfig.d is exec'd
