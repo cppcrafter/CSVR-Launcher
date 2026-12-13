@@ -1,12 +1,12 @@
 diff --git a/regamedll/dlls/client.cpp b/regamedll/dlls/client.cpp
-index b802a2e..a6171ce 100644
+index b802a2e..6c8a7a1 100644
 --- a/regamedll/dlls/client.cpp
 +++ b/regamedll/dlls/client.cpp
 @@ -733,6 +733,9 @@ void EXT_FUNC ClientPutInServer(edict_t *pEntity)
  
  	pPlayer->m_iJoiningState = SHOWLTEXT;
  
-+	{ FILE *bbf = fopen("/sdcard/Android/data/com.lvonasek.csvr/files/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 PutInServer flags=%d fake=%d bot=%d auto=%f(%s) humans=%s state=%d menu=%d team=%d\n", (int)pPlayer->pev->flags, (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0, pPlayer->IsBot() ? 1 : 0, auto_join_team.value, auto_join_team.string ? auto_join_team.string : "(null)", humans_join_team.string ? humans_join_team.string : "(null)", (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
++	{ FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 PutInServer flags=%d fake=%d bot=%d auto=%f(%s) humans=%s state=%d menu=%d team=%d\n", (int)pPlayer->pev->flags, (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0, pPlayer->IsBot() ? 1 : 0, auto_join_team.value, auto_join_team.string ? auto_join_team.string : "(null)", humans_join_team.string ? humans_join_team.string : "(null)", (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
 +	ALERT(at_console, "BBDBG2 PutInServer auto=%f(%s) humans=%s state=%d menu=%d team=%d fake=%d\n", auto_join_team.value, auto_join_team.string ? auto_join_team.string : "(null)", humans_join_team.string ? humans_join_team.string : "(null)", (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam, (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0);
 +
  	char sName[128];
@@ -34,14 +34,14 @@ index 2c6d9fb..76d7273 100644
  	g_pskill          = CVAR_GET_POINTER("skill");
  	g_psv_gravity     = CVAR_GET_POINTER("sv_gravity");
 diff --git a/regamedll/dlls/multiplay_gamerules.cpp b/regamedll/dlls/multiplay_gamerules.cpp
-index 626b5b8..51cca65 100644
+index 626b5b8..a5a2498 100644
 --- a/regamedll/dlls/multiplay_gamerules.cpp
 +++ b/regamedll/dlls/multiplay_gamerules.cpp
 @@ -3782,19 +3782,19 @@ void CHalfLifeMultiplay::PlayerThink(CBasePlayer *pPlayer)
  				ShowVGUIMenu(pPlayer, VGUI_Menu_Team, (MENU_KEY_1 | MENU_KEY_2 | MENU_KEY_5 | MENU_KEY_6), "#Team_Select_Spect");
  		}
  
-+		{ static int bbc = 0; if (bbc < 12 && !pPlayer->IsBot()) { bbc++; FILE *bbf = fopen("/sdcard/Android/data/com.lvonasek.csvr/files/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ThinkBlock slot=%d state=%d menu=%d auto=%f humans=%s fake=%d\n", slot, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, auto_join_team.value, humans_join_team.string ? humans_join_team.string : "(null)", (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0); fclose(bbf); } } }
++		{ static int bbc = 0; if (bbc < 12 && !pPlayer->IsBot()) { bbc++; FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ThinkBlock slot=%d state=%d menu=%d auto=%f humans=%s fake=%d\n", slot, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, auto_join_team.value, humans_join_team.string ? humans_join_team.string : "(null)", (pPlayer->pev->flags & FL_FAKECLIENT) ? 1 : 0); fclose(bbf); } } }
 +
  		pPlayer->m_iMenu = Menu_ChooseTeam;
  		pPlayer->m_iJoiningState = PICKINGTEAM;
@@ -59,7 +59,7 @@ index 626b5b8..51cca65 100644
  
 -			if (HandleMenu_ChooseTeam(pPlayer, slot))
 +			BOOL bbres = HandleMenu_ChooseTeam(pPlayer, slot);
-+			{ FILE *bbf = fopen("/sdcard/Android/data/com.lvonasek.csvr/files/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ChooseTeam res=%d state=%d menu=%d team=%d\n", bbres ? 1 : 0, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
++			{ FILE *bbf = fopen("/sdcard/xash/bbdbg.txt", "a"); if (bbf) { fprintf(bbf, "BBDBG2 ChooseTeam res=%d state=%d menu=%d team=%d\n", bbres ? 1 : 0, (int)pPlayer->m_iJoiningState, (int)pPlayer->m_iMenu, (int)pPlayer->m_iTeam); fclose(bbf); } }
 +			if (bbres)
  			{
  				if (slot != MENU_SLOT_TEAM_SPECT && (IsCareer() || m_bSkipShowMenu))
